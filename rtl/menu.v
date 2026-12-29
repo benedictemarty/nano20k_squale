@@ -123,14 +123,13 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
     assign name_addr = {entry, h < 10'd40 ? {1'b0, h[2:0]} : c < {3'd0, len} ? c[3:0] : {2'b10, e[1:0] - 2'd1}};
     wire       d = row[0];                                       // lignes 12 et 13 : disquettes 1 et 2
 
-    // ---- morceaux de texte de 40 colonnes, numérotés comme dans tests/menu_hex.c ; couleur de la valeur et sa fin ----
+    // ---- morceaux de texte de 40 colonnes, numérotés comme dans tests/menu_hex.c ; couleur de la valeur ----
     reg  [5:0] fl, fr;
     reg  [3:0] vcolor;
-    reg  [6:0] vend;
     reg        here;
     always @* begin
         {fl, fr} = 12'd0;
-        vcolor = CYAN; vend = 7'd39; here = 1'b0;
+        vcolor = CYAN; here = 1'b0;
         if (row == 5'd0) fl = 6'd1;
         else if (row == 5'd1) begin fl = 6'd2; fr = 6'd3; end
         else if (browsing) case (row)
@@ -151,19 +150,19 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
         endcase
         else case (row)
             5'd3:  fl = 6'd4;
-            5'd4:  begin fl = other_rom ? 6'd10 : 6'd9; fr = other_rom ? 6'd12 : 6'd11; vcolor = GREEN; vend = other_rom ? 7'd44 : 7'd41; here = cur == I_ROM; end
+            5'd4:  begin fl = other_rom ? 6'd10 : 6'd9; fr = other_rom ? 6'd12 : 6'd11; vcolor = GREEN; here = cur == I_ROM; end
             5'd5:  begin fl = cart ? 6'd14 : 6'd13; fr = 6'd15; if (cart) vcolor = GREEN; here = cur == I_CART; end
             5'd8:  fl = 6'd5;
             5'd9:  begin fl = tape ? 6'd17 : 6'd16; if (tape) vcolor = GREEN; end
-            5'd10: begin fl = playing ? 6'd19 : 6'd18; fr = playing ? 6'd21 : 6'd20; if (playing) vcolor = GREEN; vend = playing ? 7'd38 : 7'd36; here = cur == I_PLAY; end
-            5'd11: begin fl = fast ? 6'd23 : 6'd22; fr = 6'd24; vcolor = fast ? GREEN : RED; vend = 7'd34; here = cur == I_TURBO; end
+            5'd10: begin fl = playing ? 6'd19 : 6'd18; fr = playing ? 6'd21 : 6'd20; if (playing) vcolor = GREEN; here = cur == I_PLAY; end
+            5'd11: begin fl = fast ? 6'd23 : 6'd22; fr = 6'd24; vcolor = fast ? GREEN : RED; here = cur == I_TURBO; end
             5'd12, 5'd13: begin
                 fl = present[d] ? 6'd26 : 6'd25;
                 if (present[d]) begin vcolor = GREEN; fr = modified[d] ? 6'd28 : protect[d] ? 6'd27 : 6'd0; end
             end
             5'd16: fl = 6'd6;
             5'd17: begin fl = 6'd29; vcolor = volume != 4'd0 ? GREEN : RED; here = cur == I_VOLUME; end
-            5'd18: begin fl = !line_taken ? 6'd30 : carrier ? 6'd32 : 6'd31; if (line_taken) vcolor = GREEN; if (line_taken && !carrier) fr = 6'd33; vend = 7'd41; end
+            5'd18: begin fl = !line_taken ? 6'd30 : carrier ? 6'd32 : 6'd31; if (line_taken) vcolor = GREEN; if (line_taken && !carrier) fr = 6'd33; end
             5'd25: begin fl = 6'd34; fr = 6'd35; end
             5'd29: begin fl = 6'd47; fr = 6'd48; end
             default: ;
@@ -185,7 +184,8 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
     initial $readmemh(FONT, font);
     wire [5:0]  f = half ? fr : fl;
     reg  [7:0]  fixed, dots, put, blank;
-    reg         use_put, use_name, in1, in2, title1, opened1;
+    reg         use_put, use_name, in1, in2, title1, value1, label1, opened1;
+    reg         note;                                            // passé la valeur : elle finit à la première case où rien n'est écrit
     reg  [2:0]  x1, x2, y1;
     reg  [3:0]  fg1, bg1, fg2, bg2;
     wire        lettered = fixed != 8'd0;                        // 0 : rien d'écrit ici, le cadre ou un espace
@@ -214,6 +214,7 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
         else if (!browsing && row == 5'd17 && lc < 7'd5) put <= level[8 * (3'd4 - lc[2:0]) +: 8];
         else use_put <= 1'b0;
         title1 <= top_;
+        value1 <= !browsing && body && inner && !here && col > 7'd29; label1 <= col < 7'd30;
         fg1 <= WHITE; bg1 <= BLACK;
         if (row < 5'd2) begin bg1 <= BLUE; if (row[0]) fg1 <= half ? CYAN : YELLOW; end
         else if (row == 5'd2) fg1 <= CYAN;
@@ -223,14 +224,15 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
             bg1 <= NAVY;
             fg1 <= !body || edge_ ? CYAN
                  : browsing ? (item == 6'd0 ? YELLOW : named ? WHITE : CYAN)
-                 : col < 7'd29 ? YELLOW : col < vend ? vcolor : CYAN;
+                 : col < 7'd29 ? YELLOW : vcolor;
         end
         else if (row == 5'd27) fg1 <= busy ? YELLOW : RED;
         else if (row == 5'd29) begin fg1 <= CYAN; bg1 <= NAVY; end
         x1 <= x[2:0]; y1 <= y[3:1]; in1 <= in; opened1 <= opened;
         // second clk : ses points
         dots <= font[{ch, y1}];
-        fg2 <= title1 && !ch[7] ? WHITE : fg1; bg2 <= bg1;
+        note <= !label1 && (note || !use_put && !lettered);
+        fg2 <= title1 && !ch[7] ? WHITE : value1 && note ? CYAN : fg1; bg2 <= bg1;
         x2 <= x1; in2 <= in1; box <= opened1;
     end
     always @* color = !in2 ? BLACK : dots[x2] ? fg2 : bg2;       // bit 0 : point de gauche

@@ -41,8 +41,8 @@ int main(int argc, char **argv)
     put(6, 0, 4, " Son et modem ");
     put(7, 0, 4, " Choisir une cartouche (0) ");      /* chiffres posés par rtl/menu.v */
     put(8, 0, 4, " Choisir une cartouche (00) ");
-    line(9, 11, "ROM", argv[2], 42, "relance la machine");
-    line(10, 12, "ROM", argv[3], 45, "relance la machine");
+    line(9, 11, "ROM", argv[2], 32 + (int)strlen(argv[2]), "relance la machine");
+    line(10, 12, "ROM", argv[3], 32 + (int)strlen(argv[3]), "relance la machine");
     line(13, 15, "Cartouche", "- vide -", 40, "relance la machine");
     line(14, 15, "Cartouche", "en place", 40, "");
     line(16, 0, "Cassette", "- vide -", 40, "");

@@ -117,6 +117,9 @@ test-wd: build/wd/tb
 	build/wd/tb
 test-menu: build/menu/tb
 	build/menu/tb $(VERSION) '$(call nom,$(MONITOR_ROM))' '$(call nom,$(OTHER_ROM))' build/menu
+	@mkdir -p build/menu/inverse/build
+	build/menu_hex $(VERSION) 'SQLMON 2026.6' 'SQMON V2R1' build/menu/inverse/build/font.hex build/menu/inverse/build/menu.hex
+	cd build/menu/inverse && ../tb $(VERSION) 'SQLMON 2026.6' 'SQMON V2R1'
 test-tmds: build/tmds/tb
 	build/tmds/tb
 test-hdmi: build/hdmi/tb
