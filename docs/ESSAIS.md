@@ -1,4 +1,4 @@
-# Essais, version 0.8.0
+# Essais, version 0.8.1
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -15,6 +15,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Image des disquettes, version 0.6.0 | Invasion : titre, scores, partie ; SQDOS : invite et `CAT` ; FLEX et Forth-83 : page d'accueil comme dans Phosquale, clavier compris (environ 20 s de démarrage) |
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
 | EF9365 et affichage, version 0.8.0, chargement provisoire | exemples `vitrine` et `flotte`, Squale Intro, menu, SQLMON 2026.8 : images bonnes |
+| Poker de Phosquale 0.37.0, en cartouche, version 0.8.0 | titre, table, mise et donne |
 | Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
@@ -48,7 +49,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Codage TMDS | tout octet se décode, équilibre tenu |
 | HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |
-| Squale Intro, Technical Demo, VCCC 2025, exemples `flotte` et `vitrine` de Phosquale, 600 images | 0 point d'écart, seconde copie des lignes comprise |
+| Squale Intro, Technical Demo, VCCC 2025, Poker, exemples `flotte` et `vitrine` de Phosquale, 600 images | 0 point d'écart, seconde copie des lignes comprise |
 | SBASIC 2.37, 600 images, version 0.6.0 | 0 point d'écart |
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
 | Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
@@ -64,7 +65,7 @@ Dans l'essai de la machine, tout passe par le port série simulé, à une vitess
 l'ordre des commandes et la fréquence du rafraîchissement.
 
 Le clavier USB simulé contrôle les CRC, le bourrage et les adresses de l'hôte. Il ne dit rien des signaux électriques ni des claviers réels.
-Toute la suite passe aussi dans un clone neuf, avec le Phosquale public, donc SQLMON et les caractères de remplacement.
+Toute la suite passe aussi dans un clone neuf, avec le Phosquale public, donc SQLMON et les caractères libres.
 Pour Invasion, l'instant de l'appui compte : la comparaison envoie les mêmes touches aux mêmes images des deux côtés.
 
 ## Écarts

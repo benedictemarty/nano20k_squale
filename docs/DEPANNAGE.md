@@ -29,7 +29,7 @@ Rencontré pendant la mise au point, sauf mention « prévu ».
 
 - « horloge par des fils ordinaires » : l'outil de placement n'a pas pu mener une horloge par son chemin réservé. Le fichier serait mauvais, il n'est pas produit. Voir [ESSAIS.md](ESSAIS.md), panne de 0.3.0.
 - « 8192 octets attendus » : le moniteur donné n'est pas un moniteur de 8 Kio.
-- « caractères d'origine absents : dessin de remplacement » : simple information.
+- « caractères d'origine absents : ceux de Phosquale les remplacent » : simple information.
 - Mémoire interne : les 46 blocs du FPGA sont pris. Un ajout qui en demande un de plus ne se placera pas.
 
 ## Revenir au programme précédent

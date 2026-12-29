@@ -17,8 +17,12 @@ CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_b
             video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v acia6850.v wd1770.v line.v uplink.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
 TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/hdmi_tx.v rtl/top_nano20k.v
 PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
-         io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c $(notdir $(wildcard $(P)/src/systeme.c))
-PCORE := $(patsubst %.c,build/core/%.o,$(PSRC))
+         io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c
+# selon la version de Phosquale : fichiers ajoutés depuis, dont sa carte Wi-Fi en option, jamais branchée ici
+PSRC  += $(patsubst $(P)/src/%,%,$(wildcard $(addprefix $(P)/src/,systeme.c io/net.c io/wifi.c io/picowifi/pont.c io/picowifi/at_modem.c)))
+# caractères libres, depuis Phosquale 0.37.0
+LIBRES := $(if $(wildcard $(P)/rom/caracteres.txt),build/core/libres.o)
+PCORE := $(patsubst %.c,build/core/%.o,$(PSRC)) $(LIBRES)
 CFLAGS := -O2 -std=c11 -D_DEFAULT_SOURCE -I$(P)/include
 VERI  := verilator --cc --exe --build -j 0 -O3 -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP -Wno-BLKSEQ
 CXXF  := -std=c++17 -O2 -I$(P)/include
@@ -37,6 +41,12 @@ all: build/nano20k_squale.fs build/bande build/disquette
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
+$(P)/rom/charset_libre.rom: $(P)/rom/caracteres.txt
+	$(MAKE) -C $(P) rom/charset_libre.rom
+build/core/libres.o: $(P)/rom/charset_libre.rom $(P)/include/ef9365.h
+	@mkdir -p $(@D)
+	{ echo '#include "ef9365.h"'; echo 'const uint8_t open_charset[EF_CHARSET] = {'; xxd -i < $<; echo '};'; } > build/libres.c
+	$(CC) $(CFLAGS) -c -o $@ build/libres.c
 # le moniteur libre n'est pas dans le dépôt de Phosquale : assemblé s'il manque ou s'il est plus vieux que ses sources
 $(P)/rom/moniteur.bin: $(wildcard $(P)/rom/*.asm $(P)/rom/*.inc)
 	$(MAKE) -C $(P) rom/moniteur.bin
@@ -46,9 +56,9 @@ build/moniteur.choix: FORCE
 build/monitor.hex: $(MONITOR_ROM) $(OTHER_ROM) build/moniteur.choix
 	@for f in $(MONITOR_ROM) $(OTHER_ROM); do test $$(stat -c %s $$f) = 8192 || { echo "$$f : 8192 octets attendus"; exit 1; }; done
 	cat $(MONITOR_ROM) $(OTHER_ROM) | xxd -c1 -p > $@
-build/charset.hex: tests/charset_hex.c $(P)/src/video/ef9365.c $(wildcard $(CHARSET_ROM))
+build/charset.hex: tests/charset_hex.c build/core/video/ef9365.o $(LIBRES) $(wildcard $(CHARSET_ROM))
 	@mkdir -p build
-	$(CC) $(CFLAGS) -o build/charset_hex tests/charset_hex.c $(P)/src/video/ef9365.c
+	$(CC) $(CFLAGS) -o build/charset_hex tests/charset_hex.c build/core/video/ef9365.o $(LIBRES)
 	build/charset_hex $(CHARSET_ROM) > $@
 
 build/font.hex: tests/menu_hex.c $(P)/include/font.h VERSION_TRACKING build/moniteur.choix
@@ -64,9 +74,9 @@ lint: build/charset.hex build/monitor.hex $(MENU_HEX)
 build/cpu/tb: tests/tb_cpu.cpp rtl/cpu6809.v build/core/cpu/m6809.o
 	@rm -f $@
 	$(VERI) --top-module cpu6809 --Mdir build/cpu -CFLAGS "$(CXXF)" -o tb rtl/cpu6809.v $(CURDIR)/tests/tb_cpu.cpp $(CURDIR)/build/core/cpu/m6809.o
-build/ef/tb: tests/tb_ef9365.cpp rtl/ef9365.v rtl/squale_video.v build/core/video/ef9365.o build/charset.hex
+build/ef/tb: tests/tb_ef9365.cpp rtl/ef9365.v rtl/squale_video.v build/core/video/ef9365.o $(LIBRES) build/charset.hex
 	@rm -f $@
-	$(VERI) --top-module squale_video --Mdir build/ef -CFLAGS '$(CXXF) -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -o tb rtl/ef9365.v rtl/squale_video.v $(CURDIR)/tests/tb_ef9365.cpp $(CURDIR)/build/core/video/ef9365.o
+	$(VERI) --top-module squale_video --Mdir build/ef -CFLAGS '$(CXXF) -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -o tb rtl/ef9365.v rtl/squale_video.v $(CURDIR)/tests/tb_ef9365.cpp $(abspath $(filter %.o,$^))
 build/ay/tb: tests/tb_ay.cpp rtl/ay8910.v build/core/audio/ay8910.o
 	@rm -f $@
 	$(VERI) --top-module ay8910 --Mdir build/ay -CFLAGS "$(CXXF)" -o tb rtl/ay8910.v $(CURDIR)/tests/tb_ay.cpp $(CURDIR)/build/core/audio/ay8910.o
@@ -149,7 +159,7 @@ test-machine: build/bref.wav build/machine/tb build/sd/fait
 	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
 	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
 # programmes animés, image prise en plein mouvement ; les deux exemples se font par « make exemples » dans Phosquale
-ANIMES := $(P)/build/exemples/flotte.rom $(P)/build/exemples/vitrine.rom $(addprefix $(P)/roms/,squale_intro.rom squale_technical_demo.rom vccc2025.rom)
+ANIMES := $(P)/cartouches/poker.rom $(P)/build/exemples/flotte.rom $(P)/build/exemples/vitrine.rom $(addprefix $(P)/roms/,squale_intro.rom squale_technical_demo.rom vccc2025.rom)
 test-animes: build/machine/tb
 	@for f in $(filter-out $(wildcard $(ANIMES)),$(ANIMES)); do echo "$$f absente, essai sauté"; done
 	@printf '%s\n' $(wildcard $(ANIMES)) | xargs -r -P 5 -I{} build/machine/tb 600 "" {}
