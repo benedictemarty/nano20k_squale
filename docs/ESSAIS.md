@@ -11,11 +11,12 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cartouches, version 0.3.0 | terminal.rom (1 Kio) marche, Invasion (28 Kio) se bloque |
 | Contrôle de la SDRAM (`tools/testram.py`), 0.3.0 puis 0.3.1 | bloqué, puis 7 minutes sans erreur affichée |
 | Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
-| Disquettes, version 0.6.0 | image de 320 Kio envoyée et vérifiée en 8,5 s, relue identique ; SQDOS démarre, écrit un fichier relu mot pour mot sur le PC, formate une disquette jugée bonne par l'outil de SQDOS ; image à l'écran non contrôlée, boîtier de capture débranché |
+| Disquettes, version 0.6.0 | image de 320 Kio envoyée et vérifiée en 8,5 s, relue identique ; SQDOS démarre, écrit un fichier relu mot pour mot sur le PC, formate une disquette jugée bonne par l'outil de SQDOS |
+| Image des disquettes, version 0.6.0 | Invasion : titre, scores, partie ; SQDOS : invite et `CAT` ; FLEX et Forth-83 : page d'accueil comme dans Phosquale, clavier compris (environ 20 s de démarrage) |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
 | Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
-| Écriture en mémoire permanente, version 0.6.0 | relue et vérifiée ; la carte redémarre dessus, lecteurs vides ; Invasion envoyée puis relue, 800 secteurs identiques ; image non contrôlée, boîtier débranché |
+| Écriture en mémoire permanente, version 0.6.0 | relue et vérifiée ; la carte redémarre dessus, lecteurs vides ; Invasion envoyée puis relue, 800 secteurs identiques ; démarrage après débranchement non contrôlé |
 | Écriture en mémoire permanente, version 0.5.0 | relue et vérifiée ; la carte redémarre dessus, une cassette chargée puis réenregistrée est identique ; image non contrôlée, boîtier débranché |
 | Écriture en mémoire permanente, version 0.4.0 | relue et vérifiée ; la carte redémarre dessus |
 | Son par HDMI, version 0.4.0 | Invasion s'entend ; note de 437,5 Hz mesurée à 437,49998 Hz, sans coupure pendant une minute, image stable |
