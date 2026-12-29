@@ -2,8 +2,10 @@
 // La machine entière : commandes par le port série, SDRAM modélisée, image prise sur la sortie vidéo et comparée à Phosquale.
 // Usage : tb IMAGES TOUCHES [CARTOUCHE] [CAPTURE.ppm]
 // Avec SD=image dans l'environnement, la cartouche doit y être le premier fichier : elle est choisie dans le menu, par S2 ou, si SERIE=1, par le port série.
+// Avec USB=1, le menu et les touches passent par un clavier USB.
 #include "Vsquale_core.h"
 #include "sdmodel.h"
+#include "usbmodel.h"
 #include "verilated.h"
 #include <cstdio>
 #include <cstdlib>
@@ -66,6 +68,7 @@ static std::deque<bool> line;                               // bits à émettre,
 static int bitpos;
 static void send(uint8_t v) { line.push_back(0); for (int i = 0; i < 8; i++) line.push_back(v >> i & 1); line.push_back(1); }
 static SdCard sd;
+static UsbKeyboard kbd;
 static long ticks;
 static uint32_t shot[624][864];
 static int sx, sy, lastw, lasth;
@@ -80,6 +83,15 @@ static void clock_()
     if (++bitpos == BAUD) { bitpos = 0; if (!line.empty()) { top.rx = line.front(); line.pop_front(); } else top.rx = 1; }
     top.eval();
     top.clk = 1; top.eval();
+    static int usb;
+    if (kbd.plugged && (usb += 12) >= 27) {
+        usb -= 27;
+        bool en = top.usb_dp__en;
+        kbd.clock(en, top.usb_dp__out, top.usb_dm__out);
+        top.usb_dp = en ? top.usb_dp__out : kbd.dp;
+        top.usb_dm = en ? top.usb_dm__out : kbd.dm;
+        top.usb_clk = 0; top.eval(); top.usb_clk = 1; top.eval();
+    }
     ticks++; since++;
     if (top.de) { if (sy < 624 && sx < 864) shot[sy][sx] = top.r << 16 | top.g << 8 | top.b; sx++; }
     else if (pde) { lastw = sx; sx = 0; sy++; }
@@ -98,6 +110,13 @@ static void picture(const std::string &path)
     }
 }
 static void press(int n) { top.button2 = 1; for (int i = 0; i < n; i++) frame(); top.button2 = 0; frame(); frame(); }
+static void key(int code) { kbd.press(0, {code}); for (int i = 0; i < 4; i++) frame(); kbd.press(0, {}); for (int i = 0; i < 4; i++) frame(); }
+static int hid(char c)                                      // clavier AZERTY
+{
+    static const char *const at = "qbcdefghijkl,noparstuvzxyw1234567890";
+    const char *p = c == 'm' ? nullptr : strchr(at, c);
+    return c == 'm' ? 0x33 : p ? 4 + (int)(p - at) : 0;
+}
 static void order(std::initializer_list<int> l) { for (int v : l) send(v); frame(); frame(); }
 
 int main(int argc, char **argv)
@@ -113,6 +132,8 @@ int main(int argc, char **argv)
     if (cart && !squale_load_cart(ref.get(), cart)) { printf("cartouche %s illisible\n", cart); return 1; }
     squale_reset(ref.get());
 
+    bool usb = getenv("USB") != nullptr;
+    kbd.plugged = usb;
     top.rx = 1; top.por = 1;
     for (int i = 0; i < 100; i++) clock_();
     top.por = 0;
@@ -121,16 +142,16 @@ int main(int argc, char **argv)
         sd.open(img);
         if (!sd.f) { printf("image %s absente\n", img); return 1; }
         bool serial = getenv("SERIE") != nullptr;
-        for (int i = 0; i < 20; i++) frame();
-        if (serial) order({1, 'M'}); else press(5);
+        for (int i = 0; i < (usb ? 60 : 20); i++) frame();
+        if (usb) key(0x3A); else if (serial) order({1, 'M'}); else press(5);
         for (int i = 0; i < 5; i++) frame();
-        if (serial) { order({1, 'J', 4, 0}); order({1, 'J', 0, 0}); } else press(5);
+        if (usb) key(0x51); else if (serial) { order({1, 'J', 4, 0}); order({1, 'J', 0, 0}); } else press(5);
         frame();
         picture("build/menu.ppm");
         if (shot[32 + 2 * 45][104 + 2 * 50] != 0x000060) fail("menu absent de l'image");
-        if (serial) send(13); else top.button2 = 1;
+        if (usb) kbd.press(0, {0x28}); else if (serial) send(13); else top.button2 = 1;
         for (long i = 0; top.running && i < 40000000; i++) clock_();
-        top.button2 = 0;
+        top.button2 = 0; kbd.press(0, {});
         while (!top.running) clock_();
         if (getenv("ABIME")) {                              // fichier illisible : pas de cartouche, et le menu revient avec l'erreur
             if (top.cart_present) fail("cartouche incomplète acceptée");
@@ -151,8 +172,23 @@ int main(int argc, char **argv)
         if (!top.cart_present) fail("cartouche non reçue");
     }
     for (int f = 0; f < count; f++) {
-        if (f == 95 && *argv[2]) for (const char *p = argv[2]; *p; p++) send(*p);
-        if (f == 100 && *argv[2]) squale_type(ref.get(), argv[2]);
+        if (f == 95 && !usb) for (const char *p = argv[2]; *p; p++) send(*p);
+        if (f == 100 && *argv[2] && !usb) squale_type(ref.get(), argv[2]);
+        if (usb && *argv[2]) {                              // mêmes touches aux mêmes images des deux côtés
+            static const int late = getenv("DECALAGE") ? atoi(getenv("DECALAGE")) : 0;
+            size_t n = strlen(argv[2]);
+            auto at = [&](int g, bool &shift) -> char {     // Shift d'abord : le Squale démarre verrouillé ; puis une touche toutes les 8 images
+                shift = g >= 80 && g < 85;
+                return g >= 95 && (size_t)(g - 95) / 8 < n && (g - 95) % 8 < 4 ? argv[2][(g - 95) / 8] : 0;
+            };
+            bool s, z; char c = at(f, s), o = at(f - 1, z);
+            if (c != o || s != z) { if (c) kbd.press(0, {hid(c)}); else kbd.press(s ? 2 : 0, {}); }
+            c = at(f - late, s); o = at(f - late - 1, z);
+            int r, b; bool x;
+            if (o && o != c && key_lookup(o, &r, &b, &x)) key_set(ref.get(), r, b, false);
+            if (c && o != c && key_lookup(c, &r, &b, &x)) key_set(ref.get(), r, b, true);
+            if (s != z) { ref->mods = s ? K_SHIFT : 0; squale_inputs(ref.get()); }
+        }
         ref->audio_len = 0;
         squale_frame(ref.get());
         frame();
@@ -170,6 +206,8 @@ int main(int argc, char **argv)
         rgb[i][0] = v >> 16; rgb[i][1] = v >> 8; rgb[i][2] = v;
         diff += v != (uint32_t)(p[0] << 16 | p[1] << 8 | p[2]);
     }
+    if (!kbd.error.empty()) fail(kbd.error.c_str());
+    if (usb && !top.usb_present) fail("clavier USB non reconnu");
     if (border) fail("bordure ou doublement des points");
     if (argc > 4) if (FILE *f = fopen(argv[4], "wb")) { fprintf(f, "P6\n256 256\n255\n"); fwrite(rgb, 3, 65536, f); fclose(f); squale_screenshot(ref.get(), (std::string(argv[4]) + ".ref.ppm").c_str()); }
     bool lax = getenv("LARGE") != nullptr;                  // programmes animés : l'écart est donné, pas jugé

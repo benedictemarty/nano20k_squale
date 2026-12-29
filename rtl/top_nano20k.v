@@ -7,6 +7,7 @@ module top_nano20k (
     output wire        sd_cs_n, sd_clk, sd_cmd,
     input  wire        sd_dat0,
     input  wire        uart_rx,
+    inout  wire        usb_dp, usb_dm,
     output wire        tmds_clk_p, tmds_clk_n,
     output wire [2:0]  tmds_d_p, tmds_d_n,
     output wire        i2s_bck, i2s_ws, i2s_sd, amp_en,
@@ -25,6 +26,12 @@ module top_nano20k (
         .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0), .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0));
     CLKDIV #(.DIV_MODE("5"), .GSREN("false")) div (.CLKOUT(clk), .HCLKIN(fast), .RESETN(lock), .CALIB(1'b0));
 
+    // 12 MHz pour l'USB
+    wire usb_clk;
+    rPLL #(.FCLKIN("27"), .IDIV_SEL(8), .FBDIV_SEL(3), .ODIV_SEL(64), .DEVICE("GW2AR-18C")) pll_usb (
+        .CLKOUT(usb_clk), .LOCK(), .CLKOUTP(), .CLKOUTD(), .CLKOUTD3(), .RESET(1'b0), .RESET_P(1'b0), .CLKIN(clk27), .CLKFB(1'b0),
+        .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0), .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0));
+
     reg [15:0] wait_ = 16'hFFFF;                                 // 2,4 ms
     reg        por = 1'b1;
     reg [1:0]  locked = 2'b00;
@@ -41,9 +48,10 @@ module top_nano20k (
     assign O_sdram_cke = 1'b1;
 
     wire [7:0] r, g, b;
-    wire       de, hs, vs, running, cart, k7, rx_seen;
+    wire       de, hs, vs, running, cart, k7, rx_seen, usb_present;
     squale_core #(.CHARSET("build/charset.hex"), .ROM("build/monitor.hex")) core (
         .clk(clk), .por(por), .button(btn_s1), .rx(uart_rx),
+        .usb_clk(usb_clk), .usb_dp(usb_dp), .usb_dm(usb_dm), .usb_present(usb_present),
         .button2(btn_s2), .card_cs_n(sd_cs_n), .card_sck(sd_clk), .card_mosi(sd_cmd), .card_miso(sd_dat0),
         .sd_cs_n(O_sdram_cs_n), .sd_ras_n(O_sdram_ras_n), .sd_cas_n(O_sdram_cas_n), .sd_we_n(O_sdram_wen_n),
         .sd_ba(O_sdram_ba), .sd_a(O_sdram_addr), .sd_dqm(O_sdram_dqm), .sd_dq_o(dq_o), .sd_dq_oe(dq_oe), .sd_dq_i(IO_sdram_dq),
@@ -66,7 +74,7 @@ module top_nano20k (
         beat <= por ? 25'd0 : beat + 25'd1;
         rxt  <= por ? 22'd0 : rx_seen ? 22'h3FFFFF : rxt == 22'd0 ? 22'd0 : rxt - 22'd1;
     end
-    assign leds_n = ~{1'b0, k7, rxt != 22'd0, cart, running, beat[24]};
+    assign leds_n = ~{usb_present, k7, rxt != 22'd0, cart, running, beat[24]};
 endmodule
 
 module serdes (input wire clk, fast, rst, input wire [9:0] d, output wire p, n);

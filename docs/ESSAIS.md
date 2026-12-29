@@ -1,4 +1,4 @@
-# Essais, version 0.2.0
+# Essais, version 0.3.0
 
 Tout est en simulation (Verilator). **Aucun essai sur une vraie carte.**
 
@@ -15,13 +15,18 @@ Tout est en simulation (Verilator). **Aucun essai sur une vraie carte.**
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
 | Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
 | Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
-| Invasion choisie dans le menu, par S2 puis par le port série | 0 point d'écart |
+| Invasion choisie dans le menu, par S2, par le port série, puis au clavier USB | 0 point d'écart |
+| Clavier USB simulé au niveau des fils : reconnaissance, 46 touches contre la table de Phosquale, menu, débranchement, manette | conforme |
+| `MF100` tapé au clavier USB, machine entière | 0 point d'écart |
 
 Les images de cartes viennent de `mkfs.vfat`, sont remplies par `tests/images_sd.py` et contrôlées par `fsck.vfat`. Le modèle de carte SD est écrit
 d'après le même savoir que le lecteur : une vraie carte peut se comporter autrement.
 
 Dans l'essai de la machine, tout passe par le port série simulé, à une vitesse plus grande que la vraie, et par un modèle de SDRAM qui contrôle
 l'ordre des commandes et la fréquence du rafraîchissement.
+
+Le clavier USB simulé contrôle les CRC, le bourrage et les adresses de l'hôte. Il ne dit rien des signaux électriques ni des claviers réels.
+Pour Invasion, l'instant de l'appui compte : la comparaison envoie les mêmes touches aux mêmes images des deux côtés.
 
 ## Écart restant
 
@@ -32,7 +37,7 @@ Avec Technical Demo, ulx3s_squale 0.2.0 avait des écarts en faisant piloter le 
 
 ## Synthèse
 
-yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : 10 685 LUT4 (51 %), 2 427 bascules (15 %), 40 blocs BSRAM sur 46.
+yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : 12 201 LUT4 (58 %), 2 848 bascules (18 %), 41 blocs BSRAM sur 46, les deux PLL.
 Vitesse estimée : 46 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
 
 ## À faire sur la vraie carte
@@ -42,4 +47,5 @@ Vitesse estimée : 46 MHz au moins pour 27 MHz demandés. Le fichier produit n'a
 3. Invite du moniteur ; `tools/squale.py texte MF100`.
 4. Cartouche Invasion : elle éprouve la SDRAM, le son et la manette.
 5. Carte micro-SD : menu par S2, liste, chargement ; plusieurs marques de cartes ; retrait puis remise.
-6. Une heure de marche, puis S1.
+6. Prise USB câblée : sixième voyant, frappe, menu par F1 ; plusieurs claviers.
+7. Une heure de marche, puis S1.

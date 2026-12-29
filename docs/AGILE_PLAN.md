@@ -7,7 +7,7 @@
 | E3 | HDMI, I2S, synthèse avec les outils libres | fichier produit, vitesse tenue (0.1.0) |
 | E4 | Vraie carte : image, son, SDRAM, port série | à faire : liste dans ESSAIS.md |
 | E5 | Carte SD : cartouches, menu | fait en simulation (0.2.0) |
-| E6 | Clavier branché sur la carte (USB ou PS/2) | à faire |
+| E6 | Clavier ou manette USB branchés sur la carte | fait en simulation (0.3.0) |
 | E7 | Cassette et ACIA 6850 | à faire |
 | E8 | Disquettes (WD1770) | à faire |
 | E9 | Son par HDMI | à faire |

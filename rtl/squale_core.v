@@ -6,6 +6,9 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     input  wire        button,          // relance la machine
     input  wire        rx,
     input  wire        button2,         // menu
+    input  wire        usb_clk,         // 12 MHz
+    inout  wire        usb_dp, usb_dm,
+    output wire        usb_present,
     output wire        card_cs_n, card_sck, card_mosi,
     input  wire        card_miso,
     output wire        sd_cs_n, sd_ras_n, sd_cas_n, sd_we_n,
@@ -36,11 +39,12 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
 
     // la machine part toujours au même point du balayage
     wire start, halt, sd_ready, sd_halt;
+    wire u_restart;
     reg  run, stop;
     reg  [1:0] btn;
     always @(posedge clk) begin
         btn <= {btn[0], button};
-        stop <= halt || sd_halt || btn[1];
+        stop <= halt || sd_halt || btn[1] || u_restart;
         if (por || stop) run <= 1'b0; else if (start && sd_ready) run <= 1'b1;
     end
     wire rst = !run;
@@ -77,8 +81,15 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     sd_cart #(.SECOND(SECOND)) card (.clk(clk), .rst(por), .scan(scan), .load(load), .index(sd_index), .busy(sd_busy), .error(sd_error), .count(sd_count),
         .name_addr(name_addr), .name_q(name_q), .halt(sd_halt), .loaded(sd_loaded), .loaded_ok(sd_ok), .last(sd_last),
         .we(sd_we), .waddr(sd_waddr), .wdata(sd_wdata), .cs_n(card_cs_n), .sck(card_sck), .mosi(card_mosi), .miso(card_miso));
-    menu #(.CHARSET(CHARSET)) osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed(sd_loaded && !sd_ok), .toggle(menu_toggle), .up(joyp[3]), .down(joyp[2]),
-        .ok(menu_ok || joyp[7]), .esc(menu_esc), .opened(menu_open), .scan(scan), .load(load), .eject(eject), .index(sd_index),
+    wire [63:0] u_keys;
+    wire [2:0]  u_mods;
+    wire [7:0]  u_joy;
+    wire        u_toggle, u_up, u_down, u_ok, u_esc;
+    usb_input usb (.clk(clk), .rst(por), .usb_clk(usb_clk), .usb_dp(usb_dp), .usb_dm(usb_dm), .menu_open(menu_open),
+        .keys(u_keys), .mods(u_mods), .joy(u_joy), .restart(u_restart),
+        .menu_toggle(u_toggle), .menu_up(u_up), .menu_down(u_down), .menu_ok(u_ok), .menu_esc(u_esc), .present(usb_present));
+    menu #(.CHARSET(CHARSET)) osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed(sd_loaded && !sd_ok), .toggle(menu_toggle || u_toggle), .up(joyp[3] || u_up), .down(joyp[2] || u_down),
+        .ok(menu_ok || joyp[7] || u_ok), .esc(menu_esc || u_esc), .opened(menu_open), .scan(scan), .load(load), .eject(eject), .index(sd_index),
         .busy(sd_busy), .error(sd_error), .count(sd_count), .name_addr(name_addr), .name_q(name_q), .px(px), .py(py), .box(box), .ink(ink));
 
     serial_link link (.clk(clk), .rst(por), .rx(rx_data), .rx_valid(rx_valid), .frame(start), .restarted(!run),
@@ -98,7 +109,8 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [15:0] sound;
     squale_board #(.CHARSET(CHARSET), .ROM(ROM)) board (
         .clk(clk), .rst(rst), .ce(ce), .bus_en(cycle && cvma), .bus_we(cwe), .bus_addr(caddr), .bus_din(cdout), .bus_dout(cdin),
-        .is_ram(is_ram), .ram_q(ram_q), .irq(irq), .keys(keys), .ioa(~(menu_open ? 8'd0 : joy1)), .iob(~(joy2 | {1'b0, mods, 4'd0})),
+        .is_ram(is_ram), .ram_q(ram_q), .irq(irq), .keys(keys | u_keys), .ioa(~((menu_open ? 8'd0 : joy1) | u_joy)),
+        .iob(~(joy2 | {1'b0, mods | u_mods, 4'd0})),
         .cart_present(cart_present), .cart_last(cart_last), .cart_offset(cart_offset), .cart_q(cart_q), .cycle(cycle), .sound(sound),
         .pclk(clk), .px(px), .py(py), .pixel(pixel), .blank(blank), .led(k7_led));
 

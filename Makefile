@@ -8,8 +8,10 @@ MONITEUR ?= $(if $(wildcard $(P)/roms/sqmon_2r1.bin),origine,libre)
 MONITOR_ROM ?= $(P)/$(if $(filter libre,$(MONITEUR)),rom/moniteur.bin,roms/sqmon_2r1.bin)
 CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
 
+USB      := third_party/usb_hid_host/usb_hid_host.v
+VLT      := third_party/usb_hid_host/verilator.vlt
 CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_board.v cpu6809.v sdram32.v keymap.v uart_rx.v serial_link.v \
-            video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v squale_core.v)
+            video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
 TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/top_nano20k.v
 PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
          io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c
@@ -23,7 +25,7 @@ DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ay test-tmds test-sd test-outil test-machine demos prog flash clean FORCE
+.PHONY: all tests lint test-cpu test-ay test-tmds test-sd test-usb test-outil test-machine demos prog flash clean FORCE
 all: build/nano20k_squale.fs
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
@@ -41,7 +43,7 @@ build/charset.hex: tests/charset_hex.c $(P)/src/video/ef9365.c $(wildcard $(CHAR
 	build/charset_hex $(CHARSET_ROM) > $@
 
 lint: build/charset.hex build/monitor.hex
-	verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP --top-module squale_core $(CORE_RTL)
+	verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP --top-module squale_core $(VLT) $(CORE_RTL)
 	verilator --lint-only -Wall -Wno-UNUSEDSIGNAL rtl/tmds_encoder.v
 
 build/cpu/tb: tests/tb_cpu.cpp rtl/cpu6809.v build/core/cpu/m6809.o
@@ -60,11 +62,15 @@ build/sd/fait: tests/images_sd.py $(wildcard $(P)/cartouches/invasion.rom)
 build/tsd/tb: tests/tb_sd.cpp tests/sdmodel.h rtl/sd_reader.v rtl/sd_cart.v
 	@rm -f $@
 	$(VERI) --top-module sd_cart -GSECOND=2700000 --Mdir build/tsd -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -o tb rtl/sd_reader.v rtl/sd_cart.v $(CURDIR)/tests/tb_sd.cpp
-build/machine/tb: tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
+build/usb/tb: tests/tb_usb.cpp tests/usbmodel.h rtl/usb_input.v rtl/usb_hid_host_rom.v $(USB) $(PCORE)
 	@rm -f $@
-	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) --Mdir build/machine \
+	$(VERI) --top-module usb_input --pins-inout-enables --Mdir build/usb -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -LDFLAGS "-lm" \
+	  -o tb $(VLT) rtl/usb_input.v rtl/usb_hid_host_rom.v $(USB) $(CURDIR)/tests/tb_usb.cpp $(abspath $(PCORE))
+build/machine/tb: tests/usbmodel.h tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
+	@rm -f $@
+	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) --pins-inout-enables --Mdir build/machine \
 	  -CFLAGS '$(CXXF) -I$(CURDIR)/tests -DBAUD=$(BAUD) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
-	  -o tb $(CORE_RTL) $(CURDIR)/tests/tb_core.cpp $(abspath $(PCORE))
+	  -o tb $(VLT) $(CORE_RTL) $(CURDIR)/tests/tb_core.cpp $(abspath $(PCORE))
 
 test-cpu: build/cpu/tb
 	build/cpu/tb 3000000
@@ -74,21 +80,24 @@ test-tmds: build/tmds/tb
 	build/tmds/tb
 test-sd: build/tsd/tb build/sd/fait
 	build/tsd/tb build/sd
+test-usb: build/usb/tb
+	build/usb/tb
 test-outil:
 	python3 tests/test_outil.py
 test-machine: build/machine/tb build/sd/fait
 	build/machine/tb 200 ""
 	SD=build/sd/coupe.img ABIME=1 build/machine/tb 1 ""
 	build/machine/tb 500 mf100
-	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb'; do \
+	USB=1 build/machine/tb 500 mf100
+	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
 	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
-tests: lint test-cpu test-ay test-tmds test-sd test-outil test-machine
+tests: lint test-cpu test-ay test-tmds test-sd test-usb test-outil test-machine
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done
 
 build/nano20k_squale.json: $(TOP_RTL) build/charset.hex build/monitor.hex
-	$(OSS)/bin/yosys -q -l build/yosys.log -p "read_verilog $(TOP_RTL); synth_gowin -top top_nano20k -json $@; tee -o build/stat.txt stat"
+	$(OSS)/bin/yosys -q -l build/yosys.log -p "read_verilog -sv $(TOP_RTL); synth_gowin -top top_nano20k -json $@; tee -o build/stat.txt stat"
 build/pnr.json: build/nano20k_squale.json constraints/nano20k.cst
 	$(OSS)/bin/nextpnr-himbaechel --device $(DEVICE) --vopt family=$(FAMILY) --vopt cst=constraints/nano20k.cst --freq 27 \
 	  --json $< --write $@ -q -l build/pnr.log || { tail -30 build/pnr.log; exit 1; }

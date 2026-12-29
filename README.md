@@ -4,13 +4,14 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.2.0** : la machine démarre et joue des cartouches, prises sur une carte micro-SD, **en simulation**, et le fichier pour le FPGA est produit. **Rien n'a encore été essayé sur une vraie carte.**
+**Version 0.3.0** : la machine démarre, joue des cartouches prises sur une carte micro-SD et accepte un clavier USB, **en simulation**, et le fichier pour le FPGA est produit. **Rien n'a encore été essayé sur une vraie carte.**
 
 | Fait | Absent |
 |---|---|
 | 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, modem (ACIA 6850) |
 | moniteur d'origine ou SQLMON | disquettes (WD1770) |
-| cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran, manettes | clavier branché sur la carte, crayon lumineux, imprimante |
+| cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran | crayon lumineux, imprimante |
+| clavier ou manette USB, sur une prise à ajouter | |
 | image HDMI 576p, son sur la prise haut-parleur | son par HDMI |
 
 ## Construire et charger
@@ -35,6 +36,20 @@ Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte e
 **S2** ouvre le menu, puis passe à la suivante ; **S2 tenu 0,7 s** choisit. « Sans cartouche » retire celle en place. Le menu se ferme seul après 20 s.
 La machine continue de tourner pendant que le menu est ouvert. Seuls les noms courts (8 + 3 lettres) sont montrés, et 63 fichiers au plus.
 
+### Clavier ou manette USB
+
+La carte n'a pas de prise pour cela : il faut en câbler une, avec deux résistances ([docs/MATERIEL.md](docs/MATERIEL.md)). Un appareil à la fois, à basse vitesse
+(1,5 Mbit/s), sans concentrateur. Le sixième voyant s'allume quand il est reconnu.
+
+| Touche (AZERTY) | Effet |
+|---|---|
+| lettres, chiffres, signes, flèches, Shift, Ctrl, Verr. Maj. | comme dans Phosquale, à la gravure ; `<` donne le point |
+| pavé numérique 8, 2, 4, 6 et 0 | manette 1 et tir |
+| F1 ; flèches, Entrée, Échap | menu des cartouches |
+| F5 | relance la machine |
+
+Le Squale démarre verrouillé en majuscules : appuyer une fois sur Shift avant de taper des chiffres. Une manette USB sert de manette 1.
+
 ### Depuis le PC
 
 ```sh
@@ -47,7 +62,7 @@ python3 tools/squale.py retirer            # relance sans cartouche
 Port par défaut `/dev/ttyUSB1`, sinon `--port` avant l'action. Il faut pyserial. La cartouche est perdue à l'extinction.
 Un terminal ne signale pas le relâchement des touches : les flèches sont tenues 0,6 s, ce qui est peu commode pour jouer.
 
-Voyants : battement, machine en marche, cartouche, réception série, relais de cassette.
+Voyants : battement, machine en marche, cartouche, réception série, relais de cassette, clavier ou manette USB.
 
 ## Essais
 
@@ -58,4 +73,4 @@ make demos DEMOS="demo.rom" FRAMES=600 KEYS=1    # écart avec Phosquale sur un 
 
 Résultats et limites : [docs/ESSAIS.md](docs/ESSAIS.md). Matériel : [docs/MATERIEL.md](docs/MATERIEL.md). Suite : [docs/AGILE_PLAN.md](docs/AGILE_PLAN.md).
 
-Licence : EUPL-1.2.
+Licence : EUPL-1.2, sauf `third_party/usb_hid_host` (nand2mario, Apache 2.0).

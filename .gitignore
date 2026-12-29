@@ -3,6 +3,7 @@ build/
 *.rom
 *.bin
 *.hex
+!/third_party/usb_hid_host/*.hex
 *.fs
 *.vcd
 *.ppm
