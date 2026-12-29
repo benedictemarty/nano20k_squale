@@ -28,6 +28,8 @@ class Trames(unittest.TestCase):
         self.assertEqual(squale.lire_frappe(b"\x1bOD\n"), (b"\r", squale.GAUCHE, False))
         self.assertEqual(squale.lire_frappe(b"\x1b"), (b"\x1b", 0, False))
         self.assertEqual(squale.lire_frappe(b"a\x1db"), (b"a", 0, True))
+        self.assertEqual(squale.lire_frappe(b"\x1bOP\r"), (b"\x01M\r", 0, False))
+        self.assertEqual(squale.lire_frappe(b"\x1b[11~"), (b"\x01M", 0, False))
         self.assertEqual(squale.lire_frappe(b"\x01\xc3\xa9"), (b"", 0, False))
 
 

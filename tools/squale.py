@@ -6,7 +6,7 @@
   squale.py retirer             retire la cartouche et relance
   squale.py relance             relance
   squale.py texte "MF100"       tape un texte ; \r pour la touche Ret
-  squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; Ctrl-] pour quitter
+  squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; F1 menu de la carte SD ; Ctrl-] pour quitter
 """
 import argparse
 import os
@@ -15,6 +15,8 @@ import sys
 import time
 
 DROITE, GAUCHE, BAS, HAUT, TIR = 1, 2, 4, 8, 0x80
+F1 = (b"\x1bOP", b"\x1b[11~", b"\x1b[[A")
+MENU = b"\x01M"
 FLECHES = {b"A": HAUT, b"B": BAS, b"C": DROITE, b"D": GAUCHE}
 TENUE = 0.6         # un terminal ne dit pas quand une touche est relâchée
 
@@ -43,6 +45,11 @@ def lire_frappe(octets):
         c = octets[i:i + 1]
         if c == b"\x1d":
             return texte, bits, True
+        f1 = next((s for s in F1 if octets.startswith(s, i)), None)
+        if f1:
+            texte += MENU
+            i += len(f1)
+            continue
         if c == b"\x1b" and octets[i + 1:i + 2] in (b"[", b"O"):
             bits |= FLECHES.get(octets[i + 2:i + 3], 0)
             i += 3
@@ -62,7 +69,7 @@ def clavier(port):
     import tty
     fd = sys.stdin.fileno()
     avant = termios.tcgetattr(fd)
-    print("Ctrl-] pour quitter ; flèches et Tab : manette 1", flush=True)
+    print("Ctrl-] pour quitter ; flèches et Tab : manette 1 ; F1 : menu, Ret choisit, Échap ferme", flush=True)
     bits, fin = 0, 0.0
     try:
         tty.setraw(fd)

@@ -8,6 +8,7 @@ module video_out (
     output wire [7:0]  px, py,
     input  wire [3:0]  pixel,           // deux clk après px et py
     input  wire        blank,
+    input  wire        box, ink,        // menu, par-dessus ; même retard que pixel
     output reg  [7:0]  r, g, b,
     output reg         de, hs, vs
 );
@@ -24,6 +25,7 @@ module video_out (
     reg [3:0] d1, d2;
     // bits 0 à 2 : bleu, vert, rouge, actifs à 0 ; bit 3 : demi-intensité, comme dans Phosquale
     wire       lit   = d2[3] && !blank;
+    wire       over = d2[3] && box;
     wire [7:0] level = pixel[3] ? 8'd150 : 8'd255;
     always @(posedge clk) begin
         h <= h == 10'd863 ? 10'd0 : h + 10'd1;
@@ -31,9 +33,9 @@ module video_out (
         d1 <= {win, act, hsn, vsn};
         d2 <= d1;
         {de, hs, vs} <= d2[2:0];
-        r <= lit && !pixel[2] ? level : 8'd0;
-        g <= lit && !pixel[1] ? level : 8'd0;
-        b <= lit && !pixel[0] ? level : 8'd0;
+        r <= over ? {8{ink}} : lit && !pixel[2] ? level : 8'd0;
+        g <= over ? {8{ink}} : lit && !pixel[1] ? level : 8'd0;
+        b <= over ? (ink ? 8'd255 : 8'd96) : lit && !pixel[0] ? level : 8'd0;
         if (rst) begin h <= 10'd0; v <= 10'd576; d1 <= 4'b0011; d2 <= 4'b0011; end
     end
 endmodule

@@ -4,14 +4,14 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.1.0** : la machine démarre et joue des cartouches **en simulation**, et le fichier pour le FPGA est produit. **Rien n'a encore été essayé sur une vraie carte.**
+**Version 0.2.0** : la machine démarre et joue des cartouches, prises sur une carte micro-SD, **en simulation**, et le fichier pour le FPGA est produit. **Rien n'a encore été essayé sur une vraie carte.**
 
 | Fait | Absent |
 |---|---|
 | 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, modem (ACIA 6850) |
 | moniteur d'origine ou SQLMON | disquettes (WD1770) |
-| cartouches jusqu'à 64 Kio, manettes | clavier branché sur la carte, crayon lumineux, imprimante |
-| image HDMI 576p, son sur la prise haut-parleur | son par HDMI, carte SD |
+| cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran, manettes | clavier branché sur la carte, crayon lumineux, imprimante |
+| image HDMI 576p, son sur la prise haut-parleur | son par HDMI |
 
 ## Construire et charger
 
@@ -29,9 +29,17 @@ Le moniteur et les caractères sont inclus dans le fichier `.fs` : ils ne sont p
 
 Écran sur la prise HDMI, petit haut-parleur sur le connecteur prévu, câble USB vers le PC. Le bouton S1 relance la machine.
 
+### Cartouches sur micro-SD
+
+Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16. exFAT, fréquent au-delà de 32 Go, n'est pas lu.
+**S2** ouvre le menu, puis passe à la suivante ; **S2 tenu 0,7 s** choisit. « Sans cartouche » retire celle en place. Le menu se ferme seul après 20 s.
+La machine continue de tourner pendant que le menu est ouvert. Seuls les noms courts (8 + 3 lettres) sont montrés, et 63 fichiers au plus.
+
+### Depuis le PC
+
 ```sh
 python3 tools/squale.py cartouche ../Phosquale/cartouches/invasion.rom    # environ 6 s pour 64 Kio
-python3 tools/squale.py clavier            # taper au clavier du PC ; flèches et Tab : manette 1 ; Ctrl-] quitte
+python3 tools/squale.py clavier            # flèches et Tab : manette 1 ; F1 : menu ; Ctrl-] quitte
 python3 tools/squale.py texte 'MF100'
 python3 tools/squale.py retirer            # relance sans cartouche
 ```

@@ -4,6 +4,7 @@
 //   01 'C' bas haut   cartouche, taille sur 16 bits (0 = 65536), puis les données ; la machine est arrêtée puis relancée
 //   01 'E'            retire la cartouche et relance      01 'R'  relance
 //   01 'K' code       touche : bit 7 enfoncée, bits 5 à 3 rangée, bits 2 à 0 place ; places 0 des rangées 0 à 2 : Shift, Ctrl, Lock
+//   01 'M'            ouvre ou ferme le menu ; menu ouvert, manette 1, Ret et Échap y vont au lieu d'aller à la machine
 //   01 'J' m1 m2      manettes : bits 0 à 3 droite, gauche, bas, haut ; bit 7 tir
 `default_nettype none
 module serial_link #(parameter SECOND = 27_000_000) (
@@ -12,6 +13,11 @@ module serial_link #(parameter SECOND = 27_000_000) (
     input  wire        rx_valid,
     input  wire        frame,           // une fois par image
     input  wire        restarted,       // machine relancée
+    // menu et carte SD
+    input  wire        menu_open, eject,
+    output reg         menu_toggle, menu_ok, menu_esc,
+    input  wire        sd_halt, sd_loaded, sd_ok,
+    input  wire [15:0] sd_last,
     output wire [63:0] keys,
     output wire [2:0]  mods,            // Lock, Shift, Ctrl : bits 4, 5 et 6 du port B
     output reg  [7:0]  joy1, joy2,
@@ -53,10 +59,12 @@ module serial_link #(parameter SECOND = 27_000_000) (
 
     always @(posedge clk) begin
         cart_we <= 1'b0;
+        {menu_toggle, menu_ok, menu_esc} <= 3'd0;
         idle <= rx_valid || st == TEXT ? 25'd0 : idle + 25'd1;
         if (halt && st == TEXT && restarted) halt <= 1'b0;
         if (rx_valid) case (st)
             TEXT: if (rx == 8'h01) st <= CMD;
+                  else if (menu_open) begin menu_ok <= rx == 8'h0D; menu_esc <= rx == 8'h1B; end
                   else if (!rx[7] && wp + 6'd1 != rp) begin fifo[wp] <= rx[6:0]; wp <= wp + 6'd1; end
             CMD: begin
                 st <= TEXT;
@@ -64,6 +72,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
                     "C": begin st <= SIZE1; halt <= 1'b1; cart_present <= 1'b0; end
                     "E": begin halt <= 1'b1; cart_present <= 1'b0; end
                     "R": halt <= 1'b1;
+                    "M": menu_toggle <= 1'b1;
                     "K": st <= KEY;
                     "J": st <= JOY1;
                     default: ;
@@ -91,6 +100,9 @@ module serial_link #(parameter SECOND = 27_000_000) (
             end
         endcase else if (idle == SECOND) st <= TEXT;             // commande abandonnée ; la machine repart
 
+        if (eject) begin halt <= 1'b1; cart_present <= 1'b0; end
+        if (sd_loaded && st == TEXT) begin cart_present <= sd_ok; cart_last <= sd_last; end
+
         if (hmods[1]) unlocked <= 1'b1;
         if (ts == READ) begin
             ch <= fifo[rp];
@@ -107,7 +119,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
             endcase
         end
         if (frame && settle != 7'd100) settle <= settle + 7'd1;
-        if (halt) begin settle <= 7'd0; ts <= WAIT; unlocked <= 1'b0; if (st == TEXT) begin rp <= wp; end held <= 64'd0; hmods <= 3'd0; end
+        if (halt || sd_halt) begin settle <= 7'd0; ts <= WAIT; unlocked <= 1'b0; if (st == TEXT) begin rp <= wp; end held <= 64'd0; hmods <= 3'd0; end
         if (rst) begin
             settle <= 7'd0;
             st <= TEXT; ts <= WAIT; cnt <= 3'd0; unlocked <= 1'b0; wp <= 6'd0; rp <= 6'd0; held <= 64'd0; hmods <= 3'd0; joy1 <= 8'd0; joy2 <= 8'd0;

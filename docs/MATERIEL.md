@@ -5,7 +5,7 @@
 | Contenu | Taille | Place |
 |---|---|---|
 | Mémoire d'image, 4 plans, double port | 32 Kio | 32 blocs BSRAM (16 suffiraient ; les outils les doublent) |
-| Moniteur, caractères | 8 Kio, 480 octets | 5 blocs |
+| Moniteur, caractères (deux fois), noms du menu | 8 Kio, 2 x 480 octets, 1 Kio | 8 blocs avec le reste |
 | Mémoire vive | 60 Kio | SDRAM, banc 0 |
 | Cartouche | 64 Kio | SDRAM, banc 1 |
 
@@ -23,6 +23,7 @@ Les 46 blocs du GW2AR-18 ne suffisent pas pour tout : d'où la SDRAM ([ADR 0002]
 |---|---|---|
 | quartz, S1, série, HDMI, voyants | voir `constraints/nano20k.cst` | portage Tang Nano 20K de ulx3s_oric |
 | I2S : BCK, WS, DIN, ampli | 56, 55, 54, 51 | fichier `atarist_tang_nano20k_lcd.cst` de MiSTeryNano |
+| S2 ; micro-SD : CS, SCK, MOSI, MISO | 87 ; 81, 83, 82, 84 | fichier `common.cst` de MiSTeryNano |
 | SDRAM | noms imposés `O_sdram_*`, `IO_sdram_dq` | base de données d'apicula |
 
 ## Commandes série

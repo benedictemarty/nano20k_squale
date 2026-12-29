@@ -9,7 +9,7 @@ MONITOR_ROM ?= $(P)/$(if $(filter libre,$(MONITEUR)),rom/moniteur.bin,roms/sqmon
 CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
 
 CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_board.v cpu6809.v sdram32.v keymap.v uart_rx.v serial_link.v \
-            video_out.v i2s_out.v squale_core.v)
+            video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v squale_core.v)
 TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/top_nano20k.v
 PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
          io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c
@@ -23,7 +23,7 @@ DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ay test-tmds test-outil test-machine demos prog flash clean FORCE
+.PHONY: all tests lint test-cpu test-ay test-tmds test-sd test-outil test-machine demos prog flash clean FORCE
 all: build/nano20k_squale.fs
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
@@ -53,10 +53,17 @@ build/ay/tb: tests/tb_ay.cpp rtl/ay8910.v build/core/audio/ay8910.o
 build/tmds/tb: tests/tb_tmds.cpp rtl/tmds_encoder.v
 	@rm -f $@
 	$(VERI) --top-module tmds_encoder --Mdir build/tmds -CFLAGS "$(CXXF)" -o tb rtl/tmds_encoder.v $(CURDIR)/tests/tb_tmds.cpp
-build/machine/tb: tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
+build/sd/fait: tests/images_sd.py $(wildcard $(P)/cartouches/invasion.rom)
+	@rm -rf build/sd && mkdir -p build/sd
+	python3 tests/images_sd.py build/sd $(wildcard $(P)/cartouches/invasion.rom)
+	@touch $@
+build/tsd/tb: tests/tb_sd.cpp tests/sdmodel.h rtl/sd_reader.v rtl/sd_cart.v
+	@rm -f $@
+	$(VERI) --top-module sd_cart -GSECOND=2700000 --Mdir build/tsd -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -o tb rtl/sd_reader.v rtl/sd_cart.v $(CURDIR)/tests/tb_sd.cpp
+build/machine/tb: tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
 	@rm -f $@
 	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) --Mdir build/machine \
-	  -CFLAGS '$(CXXF) -DBAUD=$(BAUD) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
+	  -CFLAGS '$(CXXF) -I$(CURDIR)/tests -DBAUD=$(BAUD) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
 	  -o tb $(CORE_RTL) $(CURDIR)/tests/tb_core.cpp $(abspath $(PCORE))
 
 test-cpu: build/cpu/tb
@@ -65,13 +72,17 @@ test-ay: build/ay/tb
 	build/ay/tb
 test-tmds: build/tmds/tb
 	build/tmds/tb
+test-sd: build/tsd/tb build/sd/fait
+	build/tsd/tb build/sd
 test-outil:
 	python3 tests/test_outil.py
-test-machine: build/machine/tb
+test-machine: build/machine/tb build/sd/fait
 	build/machine/tb 200 ""
+	SD=build/sd/coupe.img ABIME=1 build/machine/tb 1 ""
 	build/machine/tb 500 mf100
-	@if [ -f $(P)/cartouches/invasion.rom ]; then build/machine/tb 400 1 $(P)/cartouches/invasion.rom; else echo "invasion.rom absente, essai de cartouche sauté"; fi
-tests: lint test-cpu test-ay test-tmds test-outil test-machine
+	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb'; do \
+	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
+tests: lint test-cpu test-ay test-tmds test-sd test-outil test-machine
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: EUPL-1.2
 // La machine entière : commandes par le port série, SDRAM modélisée, image prise sur la sortie vidéo et comparée à Phosquale.
 // Usage : tb IMAGES TOUCHES [CARTOUCHE] [CAPTURE.ppm]
+// Avec SD=image dans l'environnement, la cartouche doit y être le premier fichier : elle est choisie dans le menu, par S2 ou, si SERIE=1, par le port série.
 #include "Vsquale_core.h"
+#include "sdmodel.h"
 #include "verilated.h"
 #include <cstdio>
 #include <cstdlib>
@@ -63,6 +65,7 @@ struct Sdram {                                              // échantillonne su
 static std::deque<bool> line;                               // bits à émettre, BAUD_DIV clk chacun
 static int bitpos;
 static void send(uint8_t v) { line.push_back(0); for (int i = 0; i < 8; i++) line.push_back(v >> i & 1); line.push_back(1); }
+static SdCard sd;
 static long ticks;
 static uint32_t shot[624][864];
 static int sx, sy, lastw, lasth;
@@ -71,8 +74,9 @@ static long framelen, frames, since;
 static int16_t peak;
 static void clock_()
 {
-    top.clk = 0; top.eval();
+    top.clk = 0; top.card_miso = sd.miso; top.eval();
     sdram.edge();
+    sd.pins(top.card_cs_n, top.card_sck, top.card_mosi);
     if (++bitpos == BAUD) { bitpos = 0; if (!line.empty()) { top.rx = line.front(); line.pop_front(); } else top.rx = 1; }
     top.eval();
     top.clk = 1; top.eval();
@@ -84,6 +88,17 @@ static void clock_()
     if (abs((int16_t)top.sample) > peak) peak = abs((int16_t)top.sample);
 }
 static void frame() { long f = frames; while (frames == f) clock_(); }
+
+static void picture(const std::string &path)
+{
+    if (FILE *f = fopen(path.c_str(), "wb")) {
+        fprintf(f, "P6\n720 576\n255\n");
+        for (int y = 0; y < 576; y++) for (int x = 0; x < 720; x++) { uint8_t c[3] = {(uint8_t)(shot[y][x] >> 16), (uint8_t)(shot[y][x] >> 8), (uint8_t)shot[y][x]}; fwrite(c, 1, 3, f); }
+        fclose(f);
+    }
+}
+static void press(int n) { top.button2 = 1; for (int i = 0; i < n; i++) frame(); top.button2 = 0; frame(); frame(); }
+static void order(std::initializer_list<int> l) { for (int v : l) send(v); frame(); frame(); }
 
 int main(int argc, char **argv)
 {
@@ -102,7 +117,32 @@ int main(int argc, char **argv)
     for (int i = 0; i < 100; i++) clock_();
     top.por = 0;
     while (!top.running) clock_();
-    if (cart) {
+    if (const char *img = getenv("SD")) {
+        sd.open(img);
+        if (!sd.f) { printf("image %s absente\n", img); return 1; }
+        bool serial = getenv("SERIE") != nullptr;
+        for (int i = 0; i < 20; i++) frame();
+        if (serial) order({1, 'M'}); else press(5);
+        for (int i = 0; i < 5; i++) frame();
+        if (serial) { order({1, 'J', 4, 0}); order({1, 'J', 0, 0}); } else press(5);
+        frame();
+        picture("build/menu.ppm");
+        if (shot[32 + 2 * 45][104 + 2 * 50] != 0x000060) fail("menu absent de l'image");
+        if (serial) send(13); else top.button2 = 1;
+        for (long i = 0; top.running && i < 40000000; i++) clock_();
+        top.button2 = 0;
+        while (!top.running) clock_();
+        if (getenv("ABIME")) {                              // fichier illisible : pas de cartouche, et le menu revient avec l'erreur
+            if (top.cart_present) fail("cartouche incomplète acceptée");
+            frame(); frame(); frame();
+            picture("build/abime.ppm");
+            if (shot[32 + 2 * 45][104 + 2 * 50] != 0x000060) fail("menu fermé malgré l'erreur");
+            printf("machine, fichier abîmé sur la carte SD : %s\n", errors ? "ÉCHEC" : "OK");
+            return errors != 0;
+        }
+        if (!top.cart_present) fail("cartouche non lue sur la carte SD");
+        if (!sd.error.empty()) fail(sd.error.c_str());
+    } else if (cart) {
         send(1); send('C'); send(ref->cart_size & 255); send(ref->cart_size >> 8);
         for (uint32_t i = 0; i < ref->cart_size; i++) send(ref->cart[i]);
         while (!line.empty()) clock_();

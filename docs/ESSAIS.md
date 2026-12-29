@@ -1,4 +1,4 @@
-# Essais, version 0.1.0
+# Essais, version 0.2.0
 
 Tout est en simulation (Verilator). **Aucun essai sur une vraie carte.**
 
@@ -13,6 +13,12 @@ Tout est en simulation (Verilator). **Aucun essai sur une vraie carte.**
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |
 | Technical Demo, SBASIC 2.37, VCCC 2025, 600 images | 0 point d'écart |
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
+| Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
+| Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
+| Invasion choisie dans le menu, par S2 puis par le port série | 0 point d'écart |
+
+Les images de cartes viennent de `mkfs.vfat`, sont remplies par `tests/images_sd.py` et contrôlées par `fsck.vfat`. Le modèle de carte SD est écrit
+d'après le même savoir que le lecteur : une vraie carte peut se comporter autrement.
 
 Dans l'essai de la machine, tout passe par le port série simulé, à une vitesse plus grande que la vraie, et par un modèle de SDRAM qui contrôle
 l'ordre des commandes et la fréquence du rafraîchissement.
@@ -26,8 +32,8 @@ Avec Technical Demo, ulx3s_squale 0.2.0 avait des écarts en faisant piloter le 
 
 ## Synthèse
 
-yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : 7 941 LUT4 (38 %), 1 437 bascules (9 %), 37 blocs BSRAM sur 46.
-Vitesse estimée : 49 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
+yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : 10 685 LUT4 (51 %), 2 427 bascules (15 %), 40 blocs BSRAM sur 46.
+Vitesse estimée : 46 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
 
 ## À faire sur la vraie carte
 
@@ -35,4 +41,5 @@ Vitesse estimée : 49 MHz au moins pour 27 MHz demandés. Le fichier produit n'a
 2. Image HDMI : l'écran accepte-t-il 624 lignes ? Couleurs, stabilité.
 3. Invite du moniteur ; `tools/squale.py texte MF100`.
 4. Cartouche Invasion : elle éprouve la SDRAM, le son et la manette.
-5. Une heure de marche, puis S1.
+5. Carte micro-SD : menu par S2, liste, chargement ; plusieurs marques de cartes ; retrait puis remise.
+6. Une heure de marche, puis S1.

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Le Squale complet, sans rien de propre au FPGA. Une seule horloge de 27 MHz.
 `default_nettype none
-module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monitor.hex", BAUD_DIV = 234, SDRAM_INIT = 5400) (
+module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monitor.hex", BAUD_DIV = 234, SDRAM_INIT = 5400, SECOND = 27_000_000) (
     input  wire        clk, por,
     input  wire        button,          // relance la machine
     input  wire        rx,
+    input  wire        button2,         // menu
+    output wire        card_cs_n, card_sck, card_mosi,
+    input  wire        card_miso,
     output wire        sd_cs_n, sd_ras_n, sd_cas_n, sd_we_n,
     output wire [1:0]  sd_ba,
     output wire [10:0] sd_a,
@@ -32,12 +35,12 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire cycle = ce && half;                                     // 875 kHz : fin d'un cycle du 6809
 
     // la machine part toujours au même point du balayage
-    wire start, halt, sd_ready;
+    wire start, halt, sd_ready, sd_halt;
     reg  run, stop;
     reg  [1:0] btn;
     always @(posedge clk) begin
         btn <= {btn[0], button};
-        stop <= halt || btn[1];
+        stop <= halt || sd_halt || btn[1];
         if (por || stop) run <= 1'b0; else if (start && sd_ready) run <= 1'b1;
     end
     wire rst = !run;
@@ -61,27 +64,45 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [15:0] cart_last, cart_waddr, cart_offset;
     wire [7:0]  cart_wdata, cart_q, ram_q;
     wire        cart_we, is_ram;
+    wire        menu_open, menu_toggle, menu_ok, menu_esc, eject, scan, load, sd_busy, sd_loaded, sd_ok, sd_we;
+    wire [1:0]  sd_error;
+    wire [5:0]  sd_index, sd_count;
+    wire [9:0]  name_addr;
+    wire [7:0]  name_q, sd_wdata, px, py;
+    wire [15:0] sd_last, sd_waddr;
+    wire        box, ink;
+    reg  [7:0]  joyd;
+    always @(posedge clk) joyd <= por ? 8'd0 : joy1;
+    wire [7:0]  joyp = joy1 & ~joyd;                             // manette 1, fronts
+    sd_cart #(.SECOND(SECOND)) card (.clk(clk), .rst(por), .scan(scan), .load(load), .index(sd_index), .busy(sd_busy), .error(sd_error), .count(sd_count),
+        .name_addr(name_addr), .name_q(name_q), .halt(sd_halt), .loaded(sd_loaded), .loaded_ok(sd_ok), .last(sd_last),
+        .we(sd_we), .waddr(sd_waddr), .wdata(sd_wdata), .cs_n(card_cs_n), .sck(card_sck), .mosi(card_mosi), .miso(card_miso));
+    menu #(.CHARSET(CHARSET)) osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed(sd_loaded && !sd_ok), .toggle(menu_toggle), .up(joyp[3]), .down(joyp[2]),
+        .ok(menu_ok || joyp[7]), .esc(menu_esc), .opened(menu_open), .scan(scan), .load(load), .eject(eject), .index(sd_index),
+        .busy(sd_busy), .error(sd_error), .count(sd_count), .name_addr(name_addr), .name_q(name_q), .px(px), .py(py), .box(box), .ink(ink));
+
     serial_link link (.clk(clk), .rst(por), .rx(rx_data), .rx_valid(rx_valid), .frame(start), .restarted(!run),
+                      .menu_open(menu_open), .eject(eject), .menu_toggle(menu_toggle), .menu_ok(menu_ok), .menu_esc(menu_esc),
+                      .sd_halt(sd_halt), .sd_loaded(sd_loaded), .sd_ok(sd_ok), .sd_last(sd_last),
                       .keys(keys), .mods(mods), .joy1(joy1), .joy2(joy2), .halt(halt),
                       .cart_present(cart_present), .cart_last(cart_last), .cart_we(cart_we), .cart_waddr(cart_waddr), .cart_wdata(cart_wdata));
 
     sdram32 #(.INIT(SDRAM_INIT)) sdram (.clk(clk), .rst(por), .cyc(cycle), .ready(sd_ready),
         .cpu_en(run && cvma && is_ram), .cpu_we(cwe), .cpu_addr(caddr), .cpu_din(cdout), .cpu_q(ram_q),
-        .cart_we(cart_we), .cart_waddr(cart_waddr), .cart_wdata(cart_wdata), .cart_addr(cart_offset), .cart_q(cart_q),
+        .cart_we(cart_we || sd_we), .cart_waddr(sd_halt ? sd_waddr : cart_waddr), .cart_wdata(sd_halt ? sd_wdata : cart_wdata), .cart_addr(cart_offset), .cart_q(cart_q),
         .cs_n(sd_cs_n), .ras_n(sd_ras_n), .cas_n(sd_cas_n), .we_n(sd_we_n), .ba(sd_ba), .a(sd_a), .dqm(sd_dqm),
         .dq_o(sd_dq_o), .dq_oe(sd_dq_oe), .dq_i(sd_dq_i));
 
-    wire [7:0]  px, py;
     wire [3:0]  pixel;
     wire        blank;
     wire [15:0] sound;
     squale_board #(.CHARSET(CHARSET), .ROM(ROM)) board (
         .clk(clk), .rst(rst), .ce(ce), .bus_en(cycle && cvma), .bus_we(cwe), .bus_addr(caddr), .bus_din(cdout), .bus_dout(cdin),
-        .is_ram(is_ram), .ram_q(ram_q), .irq(irq), .keys(keys), .ioa(~joy1), .iob(~(joy2 | {1'b0, mods, 4'd0})),
+        .is_ram(is_ram), .ram_q(ram_q), .irq(irq), .keys(keys), .ioa(~(menu_open ? 8'd0 : joy1)), .iob(~(joy2 | {1'b0, mods, 4'd0})),
         .cart_present(cart_present), .cart_last(cart_last), .cart_offset(cart_offset), .cart_q(cart_q), .cycle(cycle), .sound(sound),
         .pclk(clk), .px(px), .py(py), .pixel(pixel), .blank(blank), .led(k7_led));
 
-    video_out video (.clk(clk), .rst(por), .start(start), .px(px), .py(py), .pixel(pixel), .blank(blank || !run),
+    video_out video (.clk(clk), .rst(por), .start(start), .px(px), .py(py), .pixel(pixel), .blank(blank || !run), .box(box), .ink(ink),
                      .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs));
 
     reg [1:0] quarter;
