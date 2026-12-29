@@ -9,7 +9,7 @@
 | E5 | Carte SD : cartouches, menu | fait en simulation (0.2.0) |
 | E6 | Clavier ou manette USB branchés sur la carte | fait en simulation (0.3.0) |
 | E7 | Cassette, modem et ACIA 6850 | fait, essayé sur la vraie carte (0.5.0) |
-| E8 | Disquettes (WD1770) | à faire |
+| E8 | Disquettes (WD1770) | fait, essayé sur la vraie carte (0.6.0) |
 | E9 | Son par HDMI | fait, essayé sur la vraie carte (0.4.0) |
 
 Fini veut dire : essais automatiques passés, écran comparé à Phosquale, écarts notés, version enregistrée.

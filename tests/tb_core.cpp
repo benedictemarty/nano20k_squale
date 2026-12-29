@@ -2,8 +2,9 @@
 // La machine entière : commandes par le port série, SDRAM modélisée, image prise sur la sortie vidéo et comparée à Phosquale.
 // Usage : tb IMAGES TOUCHES [CARTOUCHE] [CAPTURE.ppm]
 // Avec SD=image dans l'environnement, la cartouche doit y être le premier fichier : elle est choisie dans le menu, par S2 ou, si SERIE=1, par le port série.
-// BANDE=x.wav : cassette, donnée aux deux ; RAPIDE=1 : 16 fois plus vite pour la carte. TARD="image:touches" : seconde frappe.
+// BANDE=x.wav : cassette, donnée aux deux ; RAPIDE=1 : 16 fois plus vite pour la carte. TARD="image:touches|image:touches" : autres frappes, / pour Ret.
 // ENREGISTRE=1 : compare ce que les deux écrivent sur cassette. MODEM=texte : un serveur ouvert ici répond aux deux ; rien ne sort de l'ordinateur.
+// DISQUE=x.imd ou .dsk : disquette donnée aux deux, jamais réécrite ici ; son contenu est comparé à la fin. DISQUE2 : second lecteur.
 // Avec USB=1, le menu et les touches passent par un clavier USB.
 #include "Vsquale_core.h"
 #include "sdmodel.h"
@@ -19,6 +20,7 @@
 extern "C" {
 #include "squale.h"
 #include "../tools/bande.h"
+#include "../tools/disquette.h"
 }
 #include <arpa/inet.h>
 #include <poll.h>
@@ -72,22 +74,25 @@ struct Sdram {                                              // échantillonne su
 } sdram;
 
 static std::deque<bool> line;                               // bits à émettre, BAUD_DIV clk chacun
-static int bitpos;
+static int bitpos, baud = BAUD;
 static void send(uint8_t v) { line.push_back(0); for (int i = 0; i < 8; i++) line.push_back(v >> i & 1); line.push_back(1); }
 static SdCard sd;
 static std::vector<std::pair<char, int>> mail;              // messages de la carte : lettre, valeur
+static std::vector<uint8_t> raw;                             // octets relus de la mémoire des disquettes
+static int raw_left, raw_want;
 static void hear(bool tx)
 {
     static int cnt, n, byte, part, letter;
-    if (!n) { if (!tx) { n = 1; cnt = BAUD + BAUD / 2; byte = 0; } return; }
+    if (!n) { if (!tx) { n = 1; cnt = baud + baud / 2; byte = 0; } return; }
     if (--cnt > 1) return;
-    cnt = BAUD + 1;
+    cnt = baud + 1;
     if (n <= 8) { byte |= tx << (n - 1); n++; return; }
     n = 0;
     if (!tx) fail("trame vers le PC");
+    if (raw_left) { raw.push_back((uint8_t)byte); raw_left--; return; }
     if (part == 0) { if (byte != 1) fail("message vers le PC"); else part = 1; }
     else if (part == 1) { letter = byte; part = 2; }
-    else { mail.push_back({(char)letter, byte}); part = 0; }
+    else { mail.push_back({(char)letter, byte}); part = 0; if (letter == 'G') raw_left = raw_want; }
 }
 static UsbKeyboard kbd;
 static long ticks;
@@ -101,7 +106,7 @@ static void clock_()
     top.clk = 0; top.card_miso = sd.miso; top.eval();
     sdram.edge();
     sd.pins(top.card_cs_n, top.card_sck, top.card_mosi);
-    if (++bitpos == BAUD) { bitpos = 0; if (!line.empty()) { top.rx = line.front(); line.pop_front(); } else top.rx = 1; }
+    if (++bitpos >= baud) { bitpos = 0; if (!line.empty()) { top.rx = line.front(); line.pop_front(); } else top.rx = 1; }
     top.eval();
     top.clk = 1; top.eval();
     static int usb;
@@ -141,6 +146,46 @@ static int hid(char c)                                      // clavier AZERTY
     return c == 'm' ? 0x33 : p ? 4 + (int)(p - at) : 0;
 }
 static void order(std::initializer_list<int> l) { for (int v : l) send(v); frame(); frame(); }
+
+static void drain() { while (!line.empty()) clock_(); for (int i = 0; i < 40; i++) clock_(); }
+static void speed(bool fast) { send(1); send('U'); send(fast); drain(); baud = fast ? FAST : BAUD; bitpos = 0; }
+static uint8_t cases[CASE * CASES];
+static bool insert(squale_t *ref, int drive, const char *path)
+{
+    if (!squale_load_disk(ref, drive, path) || !vers_cases(ref->fdc.disk[drive], cases)) return false;
+    speed(true);
+    for (int i = 0; i < CASES; i++) {
+        const uint8_t *m = cases + i * CASE;
+        int n = 2, at = drive << 20 | i * CASE;
+        for (int k = 0; k < m[0]; k++) { const uint8_t *p = m + 8 * (k + 1); n = (p[4] | p[5] << 8) + (128 << (p[3] & 3)); }
+        for (int v : {1, (int)'F', at, at >> 8, at >> 16, n, n >> 8}) send(v);
+        for (int k = 0; k < n; k++) send(m[k]);
+        drain();
+    }
+    raw_want = CASE; raw.clear();                           // une case relue, comme le fait l'outil
+    int at = drive << 20 | 2 * CASE;
+    for (int v : {1, (int)'G', at, at >> 8, at >> 16, (int)CASE, (int)CASE >> 8}) send(v);
+    for (long i = 0; raw.size() < CASE && i < 4000000; i++) clock_();
+    const uint8_t *m = cases + 2 * CASE;
+    if (raw.size() != CASE || (m[0] && memcmp(raw.data(), m, 8 * (m[0] + 1)))) fail("mémoire des disquettes relue");
+    disk_t *copy = de_cases(&sdram.mem[(size_t)3 << 21 | (size_t)drive << 20]);
+    if (!copy || !disk_same(copy, ref->fdc.disk[drive])) fail("disquette mal reçue");
+    if (copy) disk_free(copy);
+    speed(false);
+    for (int v : {1, (int)'N', drive | 2 | (ref->fdc.disk[drive]->protect ? 4 : 0)}) send(v);
+    drain();
+    return true;
+}
+static void check_disk(squale_t *ref, int drive)
+{
+    disk_t *d = de_cases(&sdram.mem[(size_t)3 << 21 | (size_t)drive << 20]);
+    bool same = d && disk_same(d, ref->fdc.disk[drive]);
+    int m = 0;
+    for (auto [k, v] : mail) if (k == 'M') m = v;
+    if (!same) fail("contenu de la disquette différent");
+    if ((m >> drive & 1) != ref->fdc.disk[drive]->dirty) fail("disquette modifiée, mal annoncée");
+    printf("   disquette %d : %s, %s\n", drive, same ? "identique" : "différente", ref->fdc.disk[drive]->dirty ? "modifiée" : "non modifiée");
+}
 
 int main(int argc, char **argv)
 {
@@ -204,6 +249,12 @@ int main(int argc, char **argv)
         order({1, 'R'}); squale_reset(ref.get());           // les deux repartent ensemble
         while (!top.running) clock_();
     }
+    if (const char *d = getenv("DISQUE")) {
+        const char *e = getenv("DISQUE2");
+        if (!insert(ref.get(), 0, d) || (e && !insert(ref.get(), 1, e))) { printf("disquette %s illisible\n", d); return 1; }
+        order({1, 'R'}); squale_reset(ref.get());
+        while (!top.running) clock_();
+    }
     ref->recording = getenv("ENREGISTRE") != nullptr;
     const char *late = getenv("TARD"), *text = getenv("MODEM");
     int server = -1, peer = -1, credit = 32; size_t told = 0, seen = 0; int call = -1;
@@ -215,7 +266,13 @@ int main(int argc, char **argv)
         squale_plug_modem(ref.get(), modem_open(("127.0.0.1:" + std::to_string(ntohs(a.sin_port))).c_str()));
     }
     for (int f = 0; f < count; f++) {
-        if (late && f == atoi(late)) { for (const char *p = strchr(late, ':') + 1; *p; p++) send(*p); squale_type(ref.get(), strchr(late, ':') + 1); }
+        if (late && f == atoi(late)) {
+            const char *a = strchr(late, ':') + 1, *z = strchr(a, '|');
+            std::string s(a, z ? (size_t)(z - a) : strlen(a));
+            for (char &c : s) { if (c == '/') c = '\r'; send((uint8_t)c); }
+            squale_type(ref.get(), s.c_str());
+            late = z ? z + 1 : nullptr;
+        }
         if (text) {
             pollfd p{server, POLLIN, 0};
             if (peer < 0 && poll(&p, 1, 0) > 0) { peer = accept(server, nullptr, nullptr); if (write(peer, text, strlen(text)) < 0) return 1; }
@@ -278,6 +335,7 @@ int main(int argc, char **argv)
         if (a != b || open != 1 || closed != 1) fail("enregistrement différent");
     }
     if (text) { printf("   émis par modem : « %s », Phosquale « %s »\n", typed.c_str(), typed_ref.c_str()); if (typed != typed_ref || typed.empty()) fail("émission du modem différente"); if (told != strlen(text)) fail("texte du modem incomplet"); }
+    for (int d = 0; d < 2; d++) if (ref->fdc.disk[d]) check_disk(ref.get(), d);
     if (border) fail("bordure ou doublement des points");
     if (argc > 4) if (FILE *f = fopen(argv[4], "wb")) { fprintf(f, "P6\n256 256\n255\n"); fwrite(rgb, 3, 65536, f); fclose(f); squale_screenshot(ref.get(), (std::string(argv[4]) + ".ref.ppm").c_str()); }
     bool lax = getenv("LARGE") != nullptr;                  // programmes animés : l'écart est donné, pas jugé

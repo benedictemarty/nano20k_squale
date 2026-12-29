@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Réception série 8N1.
 `default_nettype none
-module uart_rx #(parameter DIV = 234) (
+module uart_rx #(parameter DIV = 234, FAST_DIV = 27) (
     input  wire       clk, rst, rx,
+    input  wire       fast,             // 1 000 000 bauds au lieu de 115 200
     output reg  [7:0] data,
     output reg        valid
 );
-    localparam [15:0] BIT = DIV[15:0];
+    wire [15:0] BIT = fast ? FAST_DIV[15:0] : DIV[15:0];
     reg [1:0]  sync;
     reg [15:0] cnt;
     reg [3:0]  bits;                                             // 0 : repos ; 1 : départ ; 2 à 9 : données ; 10 : arrêt

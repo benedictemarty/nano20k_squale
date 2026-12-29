@@ -11,7 +11,7 @@ CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
 USB      := third_party/usb_hid_host/usb_hid_host.v
 VLT      := third_party/usb_hid_host/verilator.vlt
 CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_board.v cpu6809.v sdram32.v keymap.v uart_rx.v serial_link.v \
-            video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v acia6850.v line.v uplink.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
+            video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v acia6850.v wd1770.v line.v uplink.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
 TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/hdmi_tx.v rtl/top_nano20k.v
 PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
          io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c $(notdir $(wildcard $(P)/src/systeme.c))
@@ -20,13 +20,14 @@ CFLAGS := -O2 -std=c11 -D_DEFAULT_SOURCE -I$(P)/include
 VERI  := verilator --cc --exe --build -j 0 -O3 -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP -Wno-BLKSEQ
 CXXF  := -std=c++17 -O2 -I$(P)/include
 BAUD  := 8
+FAST  := 10
 
 DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ay test-acia test-tmds test-hdmi test-sd test-usb test-outil test-machine demos prog flash clean FORCE
-all: build/nano20k_squale.fs build/bande
+.PHONY: all tests lint test-cpu test-ay test-acia test-wd test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes demos prog flash clean FORCE
+all: build/nano20k_squale.fs build/bande build/disquette
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
 	@mkdir -p $(@D)
@@ -55,6 +56,9 @@ build/ay/tb: tests/tb_ay.cpp rtl/ay8910.v build/core/audio/ay8910.o
 build/acia/tb: tests/tb_acia.cpp rtl/acia6850.v build/core/io/acia6850.o
 	@rm -f $@
 	$(VERI) --top-module acia6850 --Mdir build/acia -CFLAGS "$(CXXF)" -o tb rtl/acia6850.v $(CURDIR)/tests/tb_acia.cpp $(CURDIR)/build/core/io/acia6850.o
+build/wd/tb: tests/tb_wd1770.cpp tools/disquette.h rtl/wd1770.v build/core/io/wd1770.o build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
+	@rm -f $@
+	$(VERI) --public-flat-rw --top-module wd1770 --Mdir build/wd -CFLAGS "$(CXXF) -I$(CURDIR)/tools" -o tb rtl/wd1770.v $(CURDIR)/tests/tb_wd1770.cpp $(abspath $(filter %.o,$^))
 build/tmds/tb: tests/tb_tmds.cpp rtl/tmds_encoder.v
 	@rm -f $@
 	$(VERI) --top-module tmds_encoder --Mdir build/tmds -CFLAGS "$(CXXF)" -o tb rtl/tmds_encoder.v $(CURDIR)/tests/tb_tmds.cpp
@@ -70,6 +74,8 @@ build/tsd/tb: tests/tb_sd.cpp tests/sdmodel.h rtl/sd_reader.v rtl/sd_cart.v
 	$(VERI) --top-module sd_cart -GSECOND=2700000 --Mdir build/tsd -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -o tb rtl/sd_reader.v rtl/sd_cart.v $(CURDIR)/tests/tb_sd.cpp
 build/bande: tools/bande.c tools/bande.h build/core/storage/tape.o
 	$(CC) $(CFLAGS) -Itools -o $@ tools/bande.c build/core/storage/tape.o -lm
+build/disquette: tools/disquette.c tools/disquette.h build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
+	$(CC) $(CFLAGS) -Itools -o $@ $(filter %.c %.o,$^)
 build/bref.wav: $(P)/tools/cassette.c build/core/storage/tape.o
 	$(CC) $(CFLAGS) -o build/cassette $(P)/tools/cassette.c build/core/storage/tape.o -lm
 	python3 -c "open('build/bref.bin','wb').write(bytes(i*7&255 for i in range(128)))"
@@ -78,10 +84,10 @@ build/usb/tb: tests/tb_usb.cpp tests/usbmodel.h rtl/usb_input.v rtl/usb_hid_host
 	@rm -f $@
 	$(VERI) --top-module usb_input --pins-inout-enables --Mdir build/usb -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -LDFLAGS "-lm" \
 	  -o tb $(VLT) rtl/usb_input.v rtl/usb_hid_host_rom.v $(USB) $(CURDIR)/tests/tb_usb.cpp $(abspath $(PCORE))
-build/machine/tb: tools/bande.h tests/usbmodel.h tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
+build/machine/tb: tools/bande.h tools/disquette.h tests/usbmodel.h tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
 	@rm -f $@
-	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) --pins-inout-enables --Mdir build/machine \
-	  -CFLAGS '$(CXXF) -I$(CURDIR)/tests -DBAUD=$(BAUD) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
+	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) -GFAST_DIV=$(FAST) --pins-inout-enables --Mdir build/machine \
+	  -CFLAGS '$(CXXF) -I$(CURDIR)/tests -DBAUD=$(BAUD) -DFAST=$(FAST) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
 	  -o tb $(VLT) $(CORE_RTL) $(CURDIR)/tests/tb_core.cpp $(abspath $(PCORE))
 
 test-cpu: build/cpu/tb
@@ -90,6 +96,8 @@ test-ay: build/ay/tb
 	build/ay/tb
 test-acia: build/acia/tb
 	build/acia/tb
+test-wd: build/wd/tb
+	build/wd/tb
 test-tmds: build/tmds/tb
 	build/tmds/tb
 test-hdmi: build/hdmi/tb
@@ -98,7 +106,7 @@ test-sd: build/tsd/tb build/sd/fait
 	build/tsd/tb build/sd
 test-usb: build/usb/tb
 	build/usb/tb
-test-outil: build/bande
+test-outil: build/bande build/disquette
 	python3 tests/test_outil.py
 test-machine: build/bref.wav build/machine/tb build/sd/fait
 	build/machine/tb 200 ""
@@ -111,7 +119,13 @@ test-machine: build/bref.wav build/machine/tb build/sd/fait
 	@if [ -f $(P)/cartouches/terminal.rom ]; then MODEM="BONJOUR LE SQUALE" TARD=400:salut build/machine/tb 700 n $(P)/cartouches/terminal.rom; else echo "terminal.rom absente, essai du modem sauté"; fi
 	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
 	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
-tests: lint test-cpu test-ay test-acia test-tmds test-hdmi test-sd test-usb test-outil test-machine
+# copies : les images de Phosquale ne sont jamais ouvertes en écriture
+test-disquettes: build/machine/tb
+	@for f in disquettes/invasion.imd build/dos/systeme.imd; do if [ -f $(P)/$$f ]; then cp -f $(P)/$$f build/essai-$$(basename $$f) && chmod u+w build/essai-$$(basename $$f); fi; done
+	@if [ -f build/essai-invasion.imd ]; then DISQUE=build/essai-invasion.imd build/machine/tb 750 ""; else echo "invasion.imd absente, essai sauté"; fi
+	@if [ -f build/essai-systeme.imd ]; then DISQUE=build/essai-systeme.imd DISQUE2=build/essai-systeme.imd TARD="440:/|560:build 1.essai/|900:abc/|1020:#/" \
+	  build/machine/tb 1350 ""; else echo "SQDOS absent, essai sauté"; fi
+tests: lint test-cpu test-ay test-acia test-wd test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done

@@ -24,6 +24,12 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
     input  wire [20:0] tape_addr,
     output reg         tape_ok,
     output reg  [7:0]  tape_q,
+    // disquettes, banc 3, dans le créneau du rafraîchissement : contrôleur (0) et PC (1) ; demande tenue jusqu'à ok
+    input  wire [1:0]  disk_req, disk_we,
+    input  wire [20:0] disk_addr0, disk_addr1,
+    input  wire [7:0]  disk_din0, disk_din1,
+    output reg  [1:0]  disk_ok,
+    output reg  [31:0] disk_q,
     // puce
     output reg         cs_n, ras_n, cas_n, we_n,
     output reg  [1:0]  ba,
@@ -45,6 +51,10 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
     reg [20:0] baddr;
     reg [7:0]  bdata;
     reg        bcart, btape;
+    reg  [1:0] bdisk;
+    reg  [2:0] owed;                    // rafraîchissements sautés, 7 de suite au plus
+    wire       slot_disk = t == 5'd20 && disk_req != 2'd0 && owed != 3'd7;
+    wire [20:0] daddr = disk_req[1] ? disk_addr1 : disk_addr0;     // le PC d'abord : il n'attend pas
     wire       tape_turn = !pend && tape_rd && !tape_ok;         // la cartouche attend un cycle
     wire [20:0] side = pend ? paddr : tape_turn ? tape_addr : {5'd0, cart_addr};
     wire       slot_cpu  = t == 5'd0;
@@ -55,6 +65,7 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
         dq_oe <= 1'b0;
         dqm   <= 4'b0000;
         tape_ok <= 1'b0;
+        disk_ok <= 2'd0;
         t <= cyc ? 5'd0 : t == 5'd31 ? 5'd31 : t + 5'd1;
         if (cart_we) begin pend <= 1'b1; paddr <= cart_waddr; ptape <= tape_we; pdata <= cart_wdata; end
 
@@ -75,6 +86,7 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
                 busy  <= 1'b1;
                 bcart <= slot_cart;
                 btape <= tape_turn;
+                bdisk <= 2'd0;
                 bwe   <= slot_cart ? pend : cpu_we;
                 baddr <= slot_cart ? side : {5'd0, cpu_addr};
                 bdata <= slot_cart ? pdata : cpu_din;
@@ -83,11 +95,23 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
                 a  <= slot_cart ? side[20:10] : {5'd0, cpu_addr[15:10]};
                 if (slot_cart && !cart_we) pend <= 1'b0;
             end
-            if (busy && (t == 5'd2 || t == 5'd12)) begin
+            if (t == 5'd20) owed <= slot_disk ? owed + 3'd1 : 3'd0;
+            if (slot_disk) begin
+                busy  <= 1'b1;
+                bdisk <= disk_req[1] ? 2'b10 : 2'b01;
+                bwe   <= disk_req[1] ? disk_we[1] : disk_we[0];
+                bdata <= disk_req[1] ? disk_din1 : disk_din0;
+                baddr <= daddr;
+                {cs_n, ras_n, cas_n, we_n} <= ACT;
+                ba <= 2'd3;
+                a  <= daddr[20:10];
+            end
+            if (busy && (t == 5'd2 || t == 5'd12 || t == 5'd22)) begin
                 {cs_n, ras_n, cas_n, we_n} <= bwe ? WR : RD;
                 a <= {3'b100, baddr[9:2]};                       // A10 : précharge automatique
                 if (bwe) begin dqm <= ~(4'd1 << baddr[1:0]); dq_oe <= 1'b1; dq_o <= {4{bdata}}; end
             end
+            if (busy && t == 5'd24) begin busy <= 1'b0; disk_ok <= bdisk; disk_q <= dq_i; end
             if (busy && (t == 5'd4 || t == 5'd14)) begin
                 busy <= 1'b0;
                 if (!bwe) begin
@@ -96,11 +120,11 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
                     else            cart_q <= dq_i[8*baddr[1:0] +: 8];
                 end
             end
-            if (t == 5'd20) {cs_n, ras_n, cas_n, we_n} <= REF;
+            if (t == 5'd20 && !slot_disk) {cs_n, ras_n, cas_n, we_n} <= REF;
         end
         if (rst) begin
             boot <= 13'd0; ready <= 1'b0; busy <= 1'b0; pend <= 1'b0; t <= 5'd31; cpu_q <= 8'd0; cart_q <= 8'hFF;
-            bwe <= 1'b0; bcart <= 1'b0; btape <= 1'b0; tape_ok <= 1'b0; tape_q <= 8'd0; ba <= 2'd0; a <= 11'd0;
+            bwe <= 1'b0; bcart <= 1'b0; btape <= 1'b0; bdisk <= 2'd0; owed <= 3'd0; disk_ok <= 2'd0; disk_q <= 32'd0; tape_ok <= 1'b0; tape_q <= 8'd0; ba <= 2'd0; a <= 11'd0;
         end
     end
 endmodule

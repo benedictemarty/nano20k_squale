@@ -8,6 +8,7 @@
 | Moniteur, caractères (deux fois), noms du menu | 8 Kio, 2 x 480 octets, 1 Kio | 8 blocs avec le reste |
 | Programme de l'hôte USB | 536 x 4 bits | 1 bloc BSRAM |
 | Bande de cassette | 2 Mio | SDRAM, banc 2 |
+| Disquettes | 2 x 1 Mio | SDRAM, banc 3 |
 | Mémoire vive | 60 Kio | SDRAM, banc 0 |
 | Cartouche | 64 Kio | SDRAM, banc 1 |
 
@@ -50,4 +51,4 @@ Clavier ou manette à basse vitesse seulement, sans concentrateur. Sous Linux, `
 
 ## Commandes série
 
-115 200 bauds, 8N1. Format décrit en tête de `rtl/serial_link.v` ; dans l'autre sens (broche 69), en tête de `rtl/uplink.v`.
+115 200 bauds, 8N1 ; 1 000 000 pendant l'envoi des disquettes. Format décrit en tête de `rtl/serial_link.v` ; dans l'autre sens (broche 69), en tête de `rtl/uplink.v`.

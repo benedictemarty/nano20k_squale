@@ -34,7 +34,17 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     input  wire        rxd, dcd, rx_fast,
     output wire        rts, opened, reading, sent,
     output wire [7:0]  sent_data,
-    output wire        tape_mode, line_taken
+    output wire        tape_mode, line_taken,
+    // disquettes
+    input  wire        por,
+    input  wire [1:0]  present, protect,
+    output wire [1:0]  written,
+    output wire        disk_on,
+    output wire        disk_req, disk_we,
+    output wire [20:0] disk_addr,
+    output wire [7:0]  disk_din,
+    input  wire        disk_ok,
+    input  wire [31:0] disk_q
 );
     wire io     = bus_addr[15:8] == 8'hF0 && !bus_addr[7];
     assign is_ram = bus_addr[15:12] != 4'hF;
@@ -101,6 +111,19 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
                    .rxd(rxd), .dcd(dcd), .rx_fast(rx_fast), .tx_fast(reg1[4]), .rts(rts), .held(acia_held),
                    /* verilator lint_off PINCONNECTEMPTY */ .txd() /* verilator lint_on PINCONNECTEMPTY */, .sent(sent), .data(sent_data));
 
+    // carte contrôleur en option, branchée à la première disquette : WD1770 en F080, son PIA en F088
+    reg        fitted;
+    always @(posedge clk) if (por) fitted <= 1'b0; else if (present != 2'd0) fitted <= 1'b1;
+    wire       fd = bus_addr[15:4] == 12'hF08 && fitted;
+    wire [7:0] fdc_q, fpia_q, fport;                             // port B : lecteurs 3 à 0, face, simple densité
+    pia6821 fpia (.clk(clk), .rst(rst), .en(cycle), .cs(bus_en && fd && bus_addr[3]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(fpia_q),
+                  /* verilator lint_off PINCONNECTEMPTY */ .pa(), .ca2(), .cb2(), /* verilator lint_on PINCONNECTEMPTY */
+                  .pa_in(8'hFF), .pb_in(8'hFF), .pb(fport), .ca1(1'b0), .cb1(1'b0));
+    wd1770 fdc (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .cs(bus_en && fd && !bus_addr[3]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(fdc_q),
+                .selected(fport[3:0] != 4'd0), .drive(fport[3] ? 2'd0 : fport[2] ? 2'd1 : fport[1] ? 2'd2 : 2'd3), .side(fport[4]), .dd(!fport[5]),
+                .present(present), .protect(protect), .written(written), .motor(disk_on),
+                .mreq(disk_req), .mwe(disk_we), .maddr(disk_addr), .mdin(disk_din), .mack(disk_ok), .mq(disk_q));
+
     wire [7:0] ay_q;
     reg [1:0] quarter;
     always @(posedge clk) if (rst) quarter <= 2'd0; else if (cycle) quarter <= quarter + 2'd1;
@@ -117,6 +140,7 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
         if (cs[4]) bus_dout = bus_addr[2] ? kbd_q : bus_addr[3] ? cart_pia_q : 8'hFF;
         if (cs[5]) bus_dout = acia_q;
         if (cs[6]) bus_dout = ay_q;
+        if (fd) bus_dout = bus_addr[3] ? fpia_q : fdc_q;
     end
 endmodule
 `default_nettype wire

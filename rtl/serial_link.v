@@ -8,6 +8,11 @@
 //   01 'B' taille (3 octets, bas d'abord), données : bande, voir line.v ; la machine continue ; taille 0 : retire la bande
 //   01 'V' rembobine    01 'S' 0/1 : bande à vitesse réelle ou 16 fois plus rapide
 //   01 'P' 0/1 : porteuse du modem    01 'D' v : caractère reçu par le modem    01 'I' : demande l'état, voir uplink.v
+//   01 'U' 0/1 : 1 000 000 bauds dans les deux sens, jusqu'à un quart de seconde de silence
+//   01 'F' adresse (3 octets) longueur (2 octets) données : écrit dans la mémoire des disquettes, voir wd1770.v ; bas d'abord
+//   01 'G' adresse (3 octets) longueur (2 octets) : la relit
+//   01 'N' v : bit 0 lecteur, bit 1 disquette présente, bit 2 protégée ; elle est alors dite non modifiée
+//   01 'Z' v : bit 0 lecteur, bit 1 : la dit modifiée ou non
 //   01 'J' m1 m2      manettes : bits 0 à 3 droite, gauche, bas, haut ; bit 7 tir
 `default_nettype none
 module serial_link #(parameter SECOND = 27_000_000) (
@@ -34,11 +39,26 @@ module serial_link #(parameter SECOND = 27_000_000) (
     output reg         rewind, fast,
     input  wire        line_taken,
     output reg         carrier, char_valid, hello,
+    output reg         baud,            // rapide
+    input  wire        dumping,
+    input  wire [1:0]  written,
+    output reg  [1:0]  present, protect, modified,
+    output reg         disk_req,        // octet à écrire, jusqu'à disk_ok
+    output reg  [20:0] disk_addr,
+    output reg  [7:0]  disk_din,
+    input  wire        disk_ok,
+    output reg         dump,
+    output wire [15:0] dump_len,
     output reg  [7:0]  cart_wdata
 );
-    localparam TEXT = 4'd0, CMD = 4'd1, KEY = 4'd2, JOY1 = 4'd3, JOY2 = 4'd4, SIZE1 = 4'd5, SIZE2 = 4'd6, LOAD = 4'd7,
-               TAPE1 = 4'd8, TAPE2 = 4'd9, TAPE3 = 4'd10, TAPE = 4'd11, SPEED = 4'd12, CARRIER = 4'd13, CHAR = 4'd14;
-    reg [3:0]  st;
+    localparam TEXT = 5'd0, CMD = 5'd1, KEY = 5'd2, JOY1 = 5'd3, JOY2 = 5'd4, SIZE1 = 5'd5, SIZE2 = 5'd6, LOAD = 5'd7,
+               TAPE1 = 5'd8, TAPE2 = 5'd9, TAPE3 = 5'd10, TAPE = 5'd11, SPEED = 5'd12, CARRIER = 5'd13, CHAR = 5'd14,
+               ADDR1 = 5'd15, ADDR2 = 5'd16, ADDR3 = 5'd17, LEN1 = 5'd18, LEN2 = 5'd19, BYTES = 5'd20, SPEEDUP = 5'd21, INSERT = 5'd22, MARK = 5'd23;
+    reg [4:0]  st;
+    localparam QUIET = SECOND / 4;
+    reg        get;
+    reg [23:0] quiet;
+    assign dump_len = tsize[15:0];
     reg [24:0] idle;
     reg [20:0] waddr, tsize;
     reg [63:0] held;
@@ -69,6 +89,11 @@ module serial_link #(parameter SECOND = 27_000_000) (
     always @(posedge clk) begin
         cart_we <= 1'b0; tape_we <= 1'b0;
         {rewind, char_valid, hello} <= 3'd0;
+        dump <= 1'b0;
+        if (disk_ok) disk_req <= 1'b0;
+        modified <= modified | written;
+        quiet <= rx_valid || dumping || !baud ? 24'd0 : quiet + 24'd1;
+        if (quiet == QUIET[23:0]) baud <= 1'b0;
         if (!line_taken) carrier <= 1'b0;
         {menu_toggle, menu_ok, menu_esc} <= 3'd0;
         idle <= rx_valid || st == TEXT ? 25'd0 : idle + 25'd1;
@@ -92,6 +117,11 @@ module serial_link #(parameter SECOND = 27_000_000) (
                     "P": st <= CARRIER;
                     "D": st <= CHAR;
                     "I": hello <= 1'b1;
+                    "U": st <= SPEEDUP;
+                    "F": begin st <= ADDR1; get <= 1'b0; end
+                    "G": begin st <= ADDR1; get <= 1'b1; end
+                    "N": st <= INSERT;
+                    "Z": st <= MARK;
                     default: ;
                 endcase
             end
@@ -110,6 +140,19 @@ module serial_link #(parameter SECOND = 27_000_000) (
             TAPE1: begin tsize[7:0] <= rx; st <= TAPE2; end
             TAPE2: begin tsize[15:8] <= rx; st <= TAPE3; end
             TAPE3: begin tsize[20:16] <= rx[4:0]; waddr <= 21'd0; st <= {rx[4:0], tsize[15:0]} == 21'd0 ? TEXT : TAPE; end
+            SPEEDUP: begin baud <= rx[0]; st <= TEXT; end
+            INSERT: begin present[rx[0]] <= rx[1]; protect[rx[0]] <= rx[2]; modified[rx[0]] <= 1'b0; st <= TEXT; end
+            MARK: begin modified[rx[0]] <= rx[1]; st <= TEXT; end
+            ADDR1: begin waddr[7:0] <= rx; st <= ADDR2; end
+            ADDR2: begin waddr[15:8] <= rx; st <= ADDR3; end
+            ADDR3: begin waddr[20:16] <= rx[4:0]; st <= LEN1; end
+            LEN1: begin tsize[7:0] <= rx; st <= LEN2; end
+            LEN2: begin tsize[15:8] <= rx; disk_addr <= waddr; dump <= get; st <= get || {rx, tsize[7:0]} == 16'd0 ? TEXT : BYTES; end
+            BYTES: begin
+                disk_req <= 1'b1; disk_addr <= waddr; disk_din <= rx;
+                waddr <= waddr + 21'd1; tsize[15:0] <= tsize[15:0] - 16'd1;
+                if (tsize[15:0] == 16'd1) st <= TEXT;
+            end
             JOY1: begin joy1 <= rx & 8'h8F; st <= JOY2; end
             JOY2: begin joy2 <= rx & 8'h8F; st <= TEXT; end
             SIZE1: begin cart_last[7:0] <= rx; st <= SIZE2; end
@@ -147,6 +190,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
         if (rst) begin
             settle <= 7'd0;
             st <= TEXT; ts <= WAIT; cnt <= 3'd0; unlocked <= 1'b0; wp <= 6'd0; rp <= 6'd0; held <= 64'd0; hmods <= 3'd0; joy1 <= 8'd0; joy2 <= 8'd0;
+            baud <= 1'b0; quiet <= 24'd0; get <= 1'b0; dump <= 1'b0; disk_req <= 1'b0; disk_addr <= 21'd0; disk_din <= 8'd0; present <= 2'd0; protect <= 2'd0; modified <= 2'd0;
             halt <= 1'b0; cart_present <= 1'b0; cart_last <= 16'd0; idle <= 25'd0; ch <= 7'd0; waddr <= 21'd0; tsize <= 21'd0; tape_size <= 21'd0; fast <= 1'b0; carrier <= 1'b0; cart_we <= 1'b0; tape_we <= 1'b0; {rewind, char_valid, hello} <= 3'd0;
         end
     end

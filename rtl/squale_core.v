@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Le Squale complet, sans rien de propre au FPGA. Une seule horloge de 27 MHz.
 `default_nettype none
-module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monitor.hex", BAUD_DIV = 234, SDRAM_INIT = 5400, SECOND = 27_000_000) (
+module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monitor.hex", BAUD_DIV = 234, FAST_DIV = 27, SDRAM_INIT = 5400, SECOND = 27_000_000) (
     input  wire        clk, por,
     input  wire        button,          // relance la machine
     input  wire        rx,
@@ -24,7 +24,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     output wire [9:0]  x, y,
     output wire signed [15:0] sample,
     output wire        i2s_bck, i2s_ws, i2s_sd,
-    output wire        running, cart_present, k7_led, rx_seen, tape_on
+    output wire        running, cart_present, k7_led, rx_seen, tape_on, disk_on
 );
     // 7 impulsions pour 108 clk : 1,75 MHz. Une image en contient un nombre entier : la phase est la même à chaque départ.
     reg  [6:0] acc;
@@ -62,7 +62,17 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [7:0]  rx_data;
     wire        rx_valid;
     assign rx_seen = rx_valid;
-    uart_rx #(.DIV(BAUD_DIV)) uart (.clk(clk), .rst(por), .rx(rx), .data(rx_data), .valid(rx_valid));
+    uart_rx #(.DIV(BAUD_DIV), .FAST_DIV(FAST_DIV)) uart (.clk(clk), .rst(por), .fast(baud), .rx(rx), .data(rx_data), .valid(rx_valid));
+
+    wire        baud, dumping, dump;
+    wire [15:0] dump_len;
+    wire [1:0]  present, protect, modified, written, disk_req, disk_we, disk_ok;
+    wire [20:0] disk_addr0, pc_waddr, pc_raddr;
+    wire [7:0]  disk_din0, disk_din1;
+    wire [31:0] disk_q;
+    wire        pc_write, pc_read;
+    assign disk_req[1] = pc_write || pc_read;
+    assign disk_we[1]  = pc_write;
 
     wire [63:0] keys;
     wire [2:0]  mods;
@@ -103,7 +113,9 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
                       .sd_halt(sd_halt), .sd_loaded(sd_loaded), .sd_ok(sd_ok), .sd_last(sd_last),
                       .keys(keys), .mods(mods), .joy1(joy1), .joy2(joy2), .halt(halt),
                       .cart_present(cart_present), .cart_last(cart_last), .cart_we(cart_we), .cart_waddr(cart_waddr), .cart_wdata(cart_wdata),
-                      .tape_we(tape_we), .tape_size(tape_size), .rewind(rewind), .fast(fast), .line_taken(line_taken), .carrier(carrier), .char_valid(char_valid), .hello(hello));
+                      .tape_we(tape_we), .tape_size(tape_size), .rewind(rewind), .fast(fast), .line_taken(line_taken), .carrier(carrier), .char_valid(char_valid), .hello(hello),
+                      .baud(baud), .dumping(dumping), .written(written), .present(present), .protect(protect), .modified(modified),
+                      .disk_req(pc_write), .disk_addr(pc_waddr), .disk_din(disk_din1), .disk_ok(disk_ok[1] && pc_write), .dump(dump), .dump_len(dump_len));
 
     line line (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .size(tape_size), .rewind(rewind), .fast(fast), .playing(tape_on), .want(tape_rd), .addr(tape_addr),
                .got(tape_ok), .q(tape_q), .carrier(carrier), .char_valid(char_valid), .char(cart_wdata[6:0]), .taken_char(char_taken),
@@ -112,13 +124,17 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     // enregistrement : de l'ouverture en émission, bit 4 de REG1 à 1, jusqu'au repos de RTS
     reg recording;
     always @(posedge clk) if (rst) recording <= 1'b0; else if (opened && tape_mode && !reading) recording <= 1'b1; else if (!rts && !opened) recording <= 1'b0;
-    uplink #(.DIV(BAUD_DIV)) up (.clk(clk), .rst(por), .hello(hello), .taken(line_taken), .recording(recording),
+    uplink #(.DIV(BAUD_DIV), .FAST_DIV(FAST_DIV)) up (.fast(baud), .disks({present, modified}), .dump(dump), .dump_addr(pc_waddr), .dump_len(dump_len), .dumping(dumping),
+               .mreq(pc_read), .maddr(pc_raddr), .mack(disk_ok[1] && !pc_write), .mq(disk_q),
+               .clk(clk), .rst(por), .hello(hello), .taken(line_taken), .recording(recording),
                .sent(sent && (tape_mode ? recording : carrier && rts)), .tape(tape_mode), .data(sent_data), .ack(char_taken), .tx(tx));
 
     sdram32 #(.INIT(SDRAM_INIT)) sdram (.clk(clk), .rst(por), .cyc(cycle), .ready(sd_ready),
         .cpu_en(run && cvma && is_ram), .cpu_we(cwe), .cpu_addr(caddr), .cpu_din(cdout), .cpu_q(ram_q),
         .cart_we(cart_we || sd_we), .tape_we(tape_we), .cart_waddr(sd_halt ? {5'd0, sd_waddr} : cart_waddr), .cart_wdata(sd_halt ? sd_wdata : cart_wdata), .cart_addr(cart_offset), .cart_q(cart_q),
         .tape_rd(tape_rd), .tape_addr(tape_addr), .tape_ok(tape_ok), .tape_q(tape_q),
+        .disk_req(disk_req), .disk_we(disk_we), .disk_addr0(disk_addr0), .disk_addr1(pc_write ? pc_waddr : pc_raddr), .disk_din0(disk_din0), .disk_din1(disk_din1),
+        .disk_ok(disk_ok), .disk_q(disk_q),
         .cs_n(sd_cs_n), .ras_n(sd_ras_n), .cas_n(sd_cas_n), .we_n(sd_we_n), .ba(sd_ba), .a(sd_a), .dqm(sd_dqm),
         .dq_o(sd_dq_o), .dq_oe(sd_dq_oe), .dq_i(sd_dq_i));
 
@@ -132,7 +148,9 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
         .cart_present(cart_present), .cart_last(cart_last), .cart_offset(cart_offset), .cart_q(cart_q), .cycle(cycle), .sound(sound),
         .pclk(clk), .px(px), .py(py), .pixel(pixel), .blank(blank), .led(k7_led),
         .rxd(rxd), .dcd(dcd), .rx_fast(fast && tape_on), .rts(rts), .opened(opened), .reading(reading), .sent(sent), .sent_data(sent_data),
-        .tape_mode(tape_mode), .line_taken(line_taken));
+        .tape_mode(tape_mode), .line_taken(line_taken),
+        .por(por), .present(present), .protect(protect), .written(written), .disk_on(disk_on),
+        .disk_req(disk_req[0]), .disk_we(disk_we[0]), .disk_addr(disk_addr0), .disk_din(disk_din0), .disk_ok(disk_ok[0]), .disk_q(disk_q));
 
     video_out video (.clk(clk), .rst(por), .start(start), .px(px), .py(py), .pixel(pixel), .blank(blank || !run), .box(box), .ink(ink),
                      .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .x(x), .y(y));

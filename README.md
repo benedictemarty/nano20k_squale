@@ -4,14 +4,15 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.5.0** : la machine démarre, joue des cartouches et des cassettes envoyées par le PC et appelle par modem, **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
+**Version 0.6.0** : la machine démarre, emploie des cartouches, cassettes et disquettes envoyées par le PC et appelle par modem, **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
 
 | Fait | Absent |
 |---|---|
-| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | disquettes (WD1770) |
-| moniteur d'origine ou SQLMON | cassette et modem sans PC |
+| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, disquettes et modem sans PC |
+| moniteur d'origine ou SQLMON | |
 | cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran | crayon lumineux, imprimante |
 | cassette en lecture et écriture, modem, par le PC | |
+| deux lecteurs de disquettes (WD1770), images `.imd` et `.dsk` envoyées par le PC | |
 | clavier ou manette USB, sur une prise à ajouter | |
 | image HDMI 576p, son par HDMI et sur la prise haut-parleur | |
 
@@ -75,6 +76,18 @@ python3 tools/squale.py clavier --enregistre sauvegarde.wav                     
 
 Sans `--rapide`, la bande va à la vitesse d'époque : plus de quatre minutes pour Invasion. La lecture part quand le Squale écoute. `make build/bande` est nécessaire.
 Relancer la machine rembobine ; éteindre la carte efface la bande.
+
+### Disquettes
+
+```sh
+python3 tools/squale.py disquette ../Phosquale/disquettes/invasion.imd --demarre
+python3 tools/squale.py disquette autre.imd --lecteur 1       # second lecteur ; --protege : en lecture seule
+python3 tools/squale.py sauver copie.imd --lecteur 1          # garde ce que le Squale a écrit
+python3 tools/squale.py ejecter --lecteur 1
+```
+
+**Ce que le Squale écrit reste dans la carte : sans `sauver`, l'éteindre l'efface.** Le fichier d'origine ne change jamais, sauf `sauver` dessus avec `--remplace`.
+`make build/disquette` est nécessaire. FLEX, Forth-83 et SQDOS fonctionnent ; dans SQDOS, attendre l'invite avant de taper.
 
 ### Modem
 

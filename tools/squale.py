@@ -11,6 +11,9 @@
       --enregistre SORTIE.wav   garde ce que le Squale écrit sur cassette
   squale.py cassette BANDE.wav  donne une cassette ; taper ensuite C ou E dans le moniteur. --rapide : 16 fois plus vite
   squale.py rembobiner
+  squale.py disquette IMAGE     met une disquette .imd ou .dsk. --lecteur 1 : le second ; --protege ; --demarre : relance dessus
+  squale.py sauver IMAGE        copie la disquette de la carte, avec ce que le Squale y a écrit ; --remplace si le fichier existe
+  squale.py ejecter             retire la disquette. --jette : même si ses changements n'ont pas été sauvés
 """
 import argparse
 import array
@@ -29,6 +32,9 @@ DROITE, GAUCHE, BAS, HAUT, TIR = 1, 2, 4, 8, 0x80
 F1 = (b"\x1bOP", b"\x1b[11~", b"\x1b[[A")
 MENU = b"\x01M"
 F7 = b"\x1b[18~"
+ICI = os.path.dirname(os.path.abspath(__file__))
+DISQUETTE = os.path.join(ICI, "..", "build", "disquette")
+CASE, CASES, PLACE = 6144, 168, 264       # voir rtl/wd1770.v
 BANDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "bande")
 FLECHES = {b"A": HAUT, b"B": BAS, b"C": DROITE, b"D": GAUCHE}
 TENUE = 0.6         # un terminal ne dit pas quand une touche est relâchée
@@ -58,6 +64,146 @@ def lire_wav(chemin):
         print("Bande : " + r.stdout.strip())
         with open(sortie, "rb") as f:
             return f.read()
+
+
+def outil_disquette(action, source, but):
+    if not os.path.exists(DISQUETTE):
+        raise ValueError("outil absent : lancer make build/disquette")
+    r = subprocess.run([DISQUETTE, action, source, but], capture_output=True, text=True)
+    if r.returncode:
+        raise ValueError(r.stderr.strip())
+    return r.stdout.strip()
+
+
+def lire_disquette(chemin):
+    """Image vers cases, par build/disquette."""
+    with tempfile.TemporaryDirectory() as d:
+        cases = os.path.join(d, "cases")
+        print("Disquette : " + outil_disquette("lire", chemin, cases))
+        with open(cases, "rb") as f:
+            return f.read()
+
+
+def utile(case):
+    """Nombre d'octets à transmettre : jusqu'à la fin du dernier secteur."""
+    fin = 2
+    for i in range(min(case[0], 32)):
+        p = 8 * (i + 1)
+        fin = max(fin, (case[p + 4] | case[p + 5] << 8) + (128 << (case[p + 3] & 3)))
+    return min(fin, CASE)
+
+
+def trame_ecrit(place, octets):
+    return b"\x01F" + place.to_bytes(3, "little") + len(octets).to_bytes(2, "little") + octets
+
+
+class Carte:
+    """Mémoire des disquettes de la carte, à 1 000 000 bauds."""
+
+    def __init__(self, port):
+        self.port = port
+        port.timeout = 1
+        port.reset_input_buffer()
+        port.write(b"\x01I")
+        self.modifiees, self.presentes = 0, 0
+        etat = self.attend("M")
+        self.modifiees, self.presentes = etat & 3, etat >> 2 & 3
+
+    def attend(self, lettre):
+        """Valeur du prochain message de ce genre ; les autres sont passés."""
+        for _ in range(64):
+            m = self.port.read(3)
+            if len(m) < 3 or m[0] != 1:
+                break
+            if m[1] == ord(lettre):
+                return m[2]
+        raise ValueError("la carte ne répond pas comme prévu ; il faut la version 0.6.0")
+
+    def vitesse(self, rapide):
+        self.port.write(bytes([1, ord("U"), rapide]))
+        self.port.flush()
+        time.sleep(0.03)
+        self.port.baudrate = 1000000 if rapide else 115200
+        time.sleep(0.03)
+
+    def __enter__(self):
+        self.vitesse(True)
+        return self
+
+    def __exit__(self, *_):
+        self.vitesse(False)
+
+    def lit(self, place, nombre):
+        self.port.write(b"\x01G" + place.to_bytes(3, "little") + nombre.to_bytes(2, "little"))
+        self.attend("G")
+        octets = self.port.read(nombre)
+        if len(octets) != nombre:
+            raise ValueError("lecture de la carte interrompue")
+        return octets
+
+    def insere(self, lecteur, protege):
+        self.port.write(bytes([1, ord("N"), lecteur | 2 | protege << 2]))
+
+    def retire(self, lecteur):
+        self.port.write(bytes([1, ord("N"), lecteur]))
+
+    def envoie(self, lecteur, cases):
+        """Écrit puis relit chaque case."""
+        for i in range(CASES):
+            case, place = cases[i * CASE:(i + 1) * CASE], lecteur << 20 | i * CASE
+            n = utile(case)
+            for _ in range(3):
+                self.port.write(trame_ecrit(place, case[:n]))
+                if self.lit(place, n) == case[:n]:
+                    break
+            else:
+                raise ValueError("la carte relit autre chose que ce qui a été envoyé")
+
+    def recopie(self, lecteur):
+        cases = bytearray()
+        for i in range(CASES):
+            place = lecteur << 20 | i * CASE
+            case = self.lit(place, 2)
+            if case[1] & 0x80:
+                case = self.lit(place, PLACE)
+                n = utile(case)
+                case += self.lit(place + PLACE, n - PLACE) if n > PLACE else b""
+            else:
+                case = b""
+            cases += case.ljust(CASE, b"\0")
+        return bytes(cases)
+
+
+def disquette(port, o, cases):
+    c = Carte(port)
+    if o.action == "sauver":
+        if not c.presentes >> o.lecteur & 1:
+            raise ValueError("pas de disquette dans le lecteur %d" % o.lecteur)
+        port.write(bytes([1, ord("Z"), o.lecteur]))       # avant la copie : ce que le Squale écrirait pendant sera annoncé
+        try:
+            with c:
+                cases = c.recopie(o.lecteur)
+            with tempfile.TemporaryDirectory() as d:
+                brut = os.path.join(d, "cases")
+                with open(brut, "wb") as f:
+                    f.write(cases)
+                outil_disquette("ecrire", brut, o.valeur)
+        except BaseException:
+            if c.modifiees >> o.lecteur & 1:
+                port.write(bytes([1, ord("Z"), o.lecteur | 2]))
+            raise
+        print("%s : disquette enregistrée" % o.valeur)
+        return
+    if c.modifiees >> o.lecteur & 1 and not o.jette:
+        raise ValueError("le Squale a écrit sur la disquette du lecteur %d : la sauver d'abord, ou --jette" % o.lecteur)
+    c.retire(o.lecteur)
+    if o.action == "disquette":
+        with c:
+            c.envoie(o.lecteur, cases)
+        c.insere(o.lecteur, o.protege)
+        if o.demarre:
+            port.write(b"\x01R")
+    port.flush()
 
 
 def adresse(texte):
@@ -202,6 +348,21 @@ class Modem:
         return dit
 
 
+class Disquettes:
+    """Retient ce que la carte dit des disquettes, pour le rappeler en quittant."""
+
+    def __init__(self):
+        self.etat = 0
+
+    def message(self, lettre, valeur, maintenant):
+        if lettre == "M":
+            self.etat = valeur
+        return None
+
+    def rappel(self):
+        return ["Lecteur %d : disquette modifiée, à garder par « squale.py sauver IMAGE --lecteur %d »" % (i, i) for i in (0, 1) if self.etat >> i & 1]
+
+
 def separe(tampon):
     """Messages complets de la carte, retirés du tampon : 01, lettre, valeur."""
     sortie = []
@@ -301,13 +462,16 @@ def clavier(port, appareils=()):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--port", default="/dev/ttyUSB1", help="port série de la carte (par défaut %(default)s)")
-    a.add_argument("action", choices=["cartouche", "retirer", "relance", "texte", "clavier", "cassette", "rembobiner"])
+    a.add_argument("action", choices=["cartouche", "retirer", "relance", "texte", "clavier", "cassette", "rembobiner", "disquette", "sauver", "ejecter"])
+    a.add_argument("--lecteur", type=int, choices=[0, 1], default=0)
+    for nom in ("--protege", "--demarre", "--remplace", "--jette"):
+        a.add_argument(nom, action="store_true")
     a.add_argument("--rapide", action="store_true")
     a.add_argument("--modem", metavar="HOTE:PORT")
     a.add_argument("--enregistre", metavar="SORTIE.wav")
     a.add_argument("valeur", nargs="?")
     o = a.parse_args()
-    if o.action in ("cartouche", "texte", "cassette") and o.valeur is None:
+    if o.action in ("cartouche", "texte", "cassette", "disquette", "sauver") and o.valeur is None:
         a.error(o.action + " : il manque le fichier ou le texte")
     try:
         if o.action == "cartouche":
@@ -315,6 +479,10 @@ def main():
                 trame = trame_cartouche(f.read())
         elif o.action == "cassette":
             trame = bytes([1, ord("S"), o.rapide]) + trame_bande(lire_wav(o.valeur))
+        elif o.action in ("disquette", "ejecter", "sauver"):
+            if o.action == "sauver" and os.path.exists(o.valeur) and not o.remplace:
+                raise ValueError(o.valeur + " existe déjà ; --remplace pour l'écraser")
+            trame = lire_disquette(o.valeur) if o.action == "disquette" else b""
         else:
             trame = {"retirer": b"\x01E", "relance": b"\x01R", "rembobiner": b"\x01V"}.get(o.action) or trame_texte(o.valeur or "")
         cible = adresse(o.modem) if o.modem else None
@@ -324,7 +492,12 @@ def main():
     try:
         with serial.Serial(o.port, 115200) as port:
             if o.action == "clavier":
-                clavier(port, ([Modem(cible, port.write)] if cible else []) + ([Enregistreur(o.enregistre)] if o.enregistre else []))
+                suivi = Disquettes()
+                clavier(port, [suivi] + ([Modem(cible, port.write)] if cible else []) + ([Enregistreur(o.enregistre)] if o.enregistre else []))
+                for ligne in suivi.rappel():
+                    print(ligne)
+            elif o.action in ("disquette", "ejecter", "sauver"):
+                disquette(port, o, trame)
             elif o.action == "texte":
                 for c in trame:                     # la carte tape 6 caractères par seconde et en retient 63
                     port.write(bytes([c]))
@@ -332,7 +505,7 @@ def main():
             else:
                 port.write(trame)
                 port.flush()
-    except serial.SerialException as e:
+    except (serial.SerialException, OSError, ValueError) as e:
         sys.exit("squale.py : %s" % e)
 
 

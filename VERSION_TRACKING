@@ -4,3 +4,4 @@
 0.3.1  2026-12-29  Horloge de la SDRAM corrigée ; premier essai sur une vraie carte : image, port série, Invasion
 0.4.0  2026-12-29  Son par HDMI, essayé sur une vraie carte
 0.5.0  2026-12-29  ACIA 6850, cassette en lecture et écriture, modem ; essayé sur une vraie carte
+0.6.0  2026-12-29  disquettes en lecture, écriture et formatage, deux lecteurs ; essayé sur une vraie carte
