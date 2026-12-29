@@ -14,6 +14,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Disquettes, version 0.6.0 | image de 320 Kio envoyée et vérifiée en 8,5 s, relue identique ; SQDOS démarre, écrit un fichier relu mot pour mot sur le PC, formate une disquette jugée bonne par l'outil de SQDOS |
 | Image des disquettes, version 0.6.0 | Invasion : titre, scores, partie ; SQDOS : invite et `CAT` ; FLEX et Forth-83 : page d'accueil comme dans Phosquale, clavier compris (environ 20 s de démarrage) |
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
+| Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
 | Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
@@ -27,7 +28,7 @@ Cause de la panne de 0.3.0 : l'horloge de la SDRAM allait à sa broche par des f
 l'avait signalé (« Failed to route net ») et l'avertissement avait été jugé sans gravité, à tort. La broche produit maintenant l'horloge (ODDR), et `make`
 s'arrête si ce message revient. Le retard lui-même n'a pas été mesuré. Le modèle de SDRAM de la simulation ne tient pas compte des retards.
 
-Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, boutons, autres écrans, longue durée.
+Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, autres écrans, longue durée.
 
 ## En simulation (Verilator)
 
