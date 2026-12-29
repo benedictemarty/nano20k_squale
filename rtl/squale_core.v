@@ -90,7 +90,9 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [9:0]  name_addr;
     wire [7:0]  name_q, sd_wdata, px, py;
     wire [15:0] sd_last, sd_waddr;
-    wire        box, ink;
+    wire        box;
+    wire [3:0]  color;
+    wire [9:0]  hc, vc;
     reg  [7:0]  joyd;
     always @(posedge clk) joyd <= por ? 8'd0 : joy1;
     wire [7:0]  joyp = joy1 & ~joyd;                             // manette 1, fronts
@@ -100,16 +102,21 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [63:0] u_keys;
     wire [2:0]  u_mods;
     wire [7:0]  u_joy;
-    wire        u_toggle, u_up, u_down, u_ok, u_esc;
+    wire        u_toggle, u_up, u_down, u_left, u_right, u_ok, u_esc;
+    wire        other_rom, m_restart, m_rewind, m_turbo;
+    wire [3:0]  volume;
     usb_input usb (.clk(clk), .rst(por), .usb_clk(usb_clk), .usb_dp(usb_dp), .usb_dm(usb_dm), .menu_open(menu_open),
         .keys(u_keys), .mods(u_mods), .joy(u_joy), .restart(u_restart),
-        .menu_toggle(u_toggle), .menu_up(u_up), .menu_down(u_down), .menu_ok(u_ok), .menu_esc(u_esc), .present(usb_present));
-    menu #(.CHARSET(CHARSET)) osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed(sd_loaded && !sd_ok), .toggle(menu_toggle || u_toggle), .up(joyp[3] || u_up), .down(joyp[2] || u_down),
+        .menu_toggle(u_toggle), .menu_up(u_up), .menu_down(u_down), .menu_left(u_left), .menu_right(u_right), .menu_ok(u_ok), .menu_esc(u_esc), .present(usb_present));
+    menu osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed(sd_loaded && !sd_ok), .toggle(menu_toggle || u_toggle), .up(joyp[3] || u_up), .down(joyp[2] || u_down), .left(joyp[1] || u_left), .right(joyp[0] || u_right),
+        .other_rom(other_rom), .volume(volume), .restart(m_restart), .rewind(m_rewind), .turbo(m_turbo),
+        .cart(cart_present), .tape(tape_size != 21'd0), .playing(tape_on), .fast(fast), .line_taken(line_taken), .carrier(carrier),
+        .present(present), .protect(protect), .modified(modified),
         .ok(menu_ok || joyp[7] || u_ok), .esc(menu_esc || u_esc), .opened(menu_open), .scan(scan), .load(load), .eject(eject), .index(sd_index),
-        .busy(sd_busy), .error(sd_error), .count(sd_count), .name_addr(name_addr), .name_q(name_q), .px(px), .py(py), .box(box), .ink(ink));
+        .busy(sd_busy), .error(sd_error), .count(sd_count), .name_addr(name_addr), .name_q(name_q), .h(hc), .v(vc), .box(box), .color(color));
 
     serial_link link (.clk(clk), .rst(por), .rx(rx_data), .rx_valid(rx_valid), .frame(start), .restarted(!run),
-                      .menu_open(menu_open), .eject(eject), .menu_toggle(menu_toggle), .menu_ok(menu_ok), .menu_esc(menu_esc),
+                      .menu_open(menu_open), .eject(eject), .restart(m_restart), .turbo(m_turbo), .menu_toggle(menu_toggle), .menu_ok(menu_ok), .menu_esc(menu_esc),
                       .sd_halt(sd_halt), .sd_loaded(sd_loaded), .sd_ok(sd_ok), .sd_last(sd_last),
                       .keys(keys), .mods(mods), .joy1(joy1), .joy2(joy2), .halt(halt),
                       .cart_present(cart_present), .cart_last(cart_last), .cart_we(cart_we), .cart_waddr(cart_waddr), .cart_wdata(cart_wdata),
@@ -117,7 +124,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
                       .baud(baud), .dumping(dumping), .written(written), .present(present), .protect(protect), .modified(modified),
                       .disk_req(pc_write), .disk_addr(pc_waddr), .disk_din(disk_din1), .disk_ok(disk_ok[1] && pc_write), .dump(dump), .dump_len(dump_len));
 
-    line line (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .size(tape_size), .rewind(rewind), .fast(fast), .playing(tape_on), .want(tape_rd), .addr(tape_addr),
+    line line (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .size(tape_size), .rewind(rewind || m_rewind), .fast(fast), .playing(tape_on), .want(tape_rd), .addr(tape_addr),
                .got(tape_ok), .q(tape_q), .carrier(carrier), .char_valid(char_valid), .char(cart_wdata[6:0]), .taken_char(char_taken),
                .tape_mode(tape_mode), .opened(opened), .reading(reading), .rxd(rxd), .dcd(dcd));
 
@@ -142,7 +149,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire        blank;
     wire [15:0] sound;
     squale_board #(.CHARSET(CHARSET), .ROM(ROM)) board (
-        .clk(clk), .rst(rst), .ce(ce), .bus_en(cycle && cvma), .bus_we(cwe), .bus_addr(caddr), .bus_din(cdout), .bus_dout(cdin),
+        .clk(clk), .rst(rst), .ce(ce), .other_rom(other_rom), .bus_en(cycle && cvma), .bus_we(cwe), .bus_addr(caddr), .bus_din(cdout), .bus_dout(cdin),
         .is_ram(is_ram), .ram_q(ram_q), .irq(irq), .keys(keys | u_keys), .ioa(~((menu_open ? 8'd0 : joy1) | u_joy)),
         .iob(~(joy2 | {1'b0, mods | u_mods, 4'd0})),
         .cart_present(cart_present), .cart_last(cart_last), .cart_offset(cart_offset), .cart_q(cart_q), .cycle(cycle), .sound(sound),
@@ -152,12 +159,20 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
         .por(por), .present(present), .protect(protect), .written(written), .disk_on(disk_on),
         .disk_req(disk_req[0]), .disk_we(disk_we[0]), .disk_addr(disk_addr0), .disk_din(disk_din0), .disk_ok(disk_ok[0]), .disk_q(disk_q));
 
-    video_out video (.clk(clk), .rst(por), .start(start), .px(px), .py(py), .pixel(pixel), .blank(blank || !run), .box(box), .ink(ink),
+    video_out video (.clk(clk), .rst(por), .start(start), .px(px), .py(py), .pixel(pixel), .blank(blank || !run), .hc(hc), .vc(vc), .box(box), .color(color),
                      .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .x(x), .y(y));
+
+    // volume du menu, en dixièmes ; à 10, le son passe tel quel
+    reg  [8:0]  gain;
+    reg  [24:0] scaled;
+    always @(posedge clk) begin
+        gain <= volume == 4'd10 ? 9'd256 : {5'd0, volume} * 9'd25 + {6'd0, volume[3:1]};
+        scaled <= sound * gain;
+    end
 
     reg [1:0] quarter;
     always @(posedge clk) if (por) quarter <= 2'd0; else if (cycle) quarter <= quarter + 2'd1;
-    i2s_out i2s (.clk(clk), .rst(por), .tick(cycle && quarter == 2'd0), .sound(sound), .sample(sample),
+    i2s_out i2s (.clk(clk), .rst(por), .tick(cycle && quarter == 2'd0), .sound(scaled[23:8]), .sample(sample),
                  .bck(i2s_bck), .ws(i2s_ws), .sd(i2s_sd));
 endmodule
 `default_nettype wire

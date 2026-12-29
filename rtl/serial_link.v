@@ -22,7 +22,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
     input  wire        frame,           // une fois par image
     input  wire        restarted,       // machine relancée
     // menu et carte SD
-    input  wire        menu_open, eject,
+    input  wire        menu_open, eject, restart, turbo,         // turbo : change la vitesse de la bande
     output reg         menu_toggle, menu_ok, menu_esc,
     input  wire        sd_halt, sd_loaded, sd_ok,
     input  wire [15:0] sd_last,
@@ -167,6 +167,8 @@ module serial_link #(parameter SECOND = 27_000_000) (
             end
         endcase else if (idle == SECOND) st <= TEXT;             // commande abandonnée ; la machine repart
 
+        if (turbo) fast <= !fast;
+        if (restart) halt <= 1'b1;
         if (eject) begin halt <= 1'b1; cart_present <= 1'b0; end
         if (sd_loaded && st == TEXT) begin cart_present <= sd_ok; cart_last <= sd_last; end
 

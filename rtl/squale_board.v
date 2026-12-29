@@ -6,6 +6,7 @@
 module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/monitor.hex") (
     input  wire        clk, rst,
     input  wire        ce,          // 1,75 MHz
+    input  wire        other_rom,   // second moniteur
     // bus : adresse stable pendant tout le cycle, bus_en un clk à la fin, donnée lue valable deux clk après l'adresse
     input  wire        bus_en, bus_we,  // bus_en : jamais pendant un cycle interne du 6809
     input  wire [15:0] bus_addr,
@@ -57,10 +58,10 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     assign led = reg1[6];
     always @(posedge clk) if (rst) reg1 <= 8'd0; else if (wr && cs[1]) reg1 <= bus_din;
 
-    reg [7:0] rom [0:8191];
+    reg [7:0] rom [0:16383];                                     // deux moniteurs de 8 Kio
     reg [7:0] rom_q;
     initial $readmemh(ROM, rom);
-    always @(posedge clk) rom_q <= rom[{reg1[7], bus_addr[11:0]}];
+    always @(posedge clk) rom_q <= rom[{other_rom, reg1[7], bus_addr[11:0]}];
 
     wire [7:0]  gdp_q;
     wire [15:0] latch;

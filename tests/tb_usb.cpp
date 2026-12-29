@@ -11,13 +11,13 @@ extern "C" const uint8_t open_rom[0x2000] = {};
 static VerilatedContext ctx;
 static Vusb_input top{&ctx};
 static UsbKeyboard dev;
-static int bad, pulses[5];
+static int bad, pulses[7];
 static void run(double ms)
 {
     static int acc;
     for (long n = (long)(ms * 27000); n--;) {
         top.clk = 0; top.eval(); top.clk = 1; top.eval();
-        pulses[0] += top.menu_toggle; pulses[1] += top.menu_up; pulses[2] += top.menu_down; pulses[3] += top.menu_ok; pulses[4] += top.menu_esc;
+        pulses[0] += top.menu_toggle; pulses[1] += top.menu_up; pulses[2] += top.menu_down; pulses[3] += top.menu_ok; pulses[4] += top.menu_esc; pulses[5] += top.menu_left; pulses[6] += top.menu_right;
         if ((acc += 12) >= 27) {
             acc -= 27;
             bool en = top.usb_dp__en;
@@ -72,9 +72,9 @@ int main()
     dev.press(0, {0x3A}); run(25); dev.press(0, {0x51}); run(25);
     check(pulses[0] == 1 && !pulses[2], "F1 ouvre, flèche sans effet menu fermé");
     top.menu_open = 1; dev.press(0, {}); run(25);
-    dev.press(0, {0x51}); run(25); dev.press(0, {0x52}); run(25); dev.press(0, {0x28}); run(25);
+    dev.press(0, {0x51}); run(25); dev.press(0, {0x52}); run(25); dev.press(0, {0x50}); run(25); dev.press(0, {0x4F}); run(25); dev.press(0, {0x28}); run(25);
     expect(0, 0, 0, "menu ouvert : rien pour la machine");
-    check(pulses[1] == 1 && pulses[2] == 1 && pulses[3] == 1 && !pulses[4], "flèches et Entrée dans le menu");
+    check(pulses[1] == 1 && pulses[2] == 1 && pulses[3] == 1 && !pulses[4] && pulses[5] == 1 && pulses[6] == 1, "flèches et Entrée dans le menu");
     top.menu_open = 0; run(5);
     expect(0, 0, 0, "Entrée encore tenue à la fermeture");
     dev.press(0, {}); run(25); dev.press(0, {0x28}); run(25);

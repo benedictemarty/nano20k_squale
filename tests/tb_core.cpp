@@ -5,6 +5,7 @@
 // BANDE=x.wav : cassette, donnée aux deux ; RAPIDE=1 : 16 fois plus vite pour la carte. TARD="image:touches|image:touches" : autres frappes, / pour Ret.
 // ENREGISTRE=1 : compare ce que les deux écrivent sur cassette. MODEM=texte : un serveur ouvert ici répond aux deux ; rien ne sort de l'ordinateur.
 // DISQUE=x.imd ou .dsk : disquette donnée aux deux, jamais réécrite ici ; son contenu est comparé à la fin. DISQUE2 : second lecteur.
+// AUTRE=1 : second moniteur, pris dans le menu. MUET=1 : volume mis à 0 dans le menu, puis relance ; aucun son ne doit sortir.
 // Avec USB=1, le menu et les touches passent par un clavier USB.
 #include "Vsquale_core.h"
 #include "sdmodel.h"
@@ -194,7 +195,7 @@ int main(int argc, char **argv)
     auto ref = std::make_unique<squale_t>();
     memset(ref.get(), 0, sizeof *ref);
     squale_init(ref.get());
-    if (!squale_load_rom(ref.get(), MONITOR)) { printf("moniteur %s absent, essai sauté\n", MONITOR); return 0; }
+    if (!squale_load_rom(ref.get(), getenv("AUTRE") ? OTHER_ROM : MONITOR)) { printf("moniteur absent, essai sauté\n"); return 0; }
     squale_load_charset(ref.get(), CHARSET_ROM);
     const char *cart = argc > 3 && *argv[3] ? argv[3] : nullptr;
     if (cart && !squale_load_cart(ref.get(), cart)) { printf("cartouche %s illisible\n", cart); return 1; }
@@ -212,11 +213,12 @@ int main(int argc, char **argv)
         bool serial = getenv("SERIE") != nullptr;
         for (int i = 0; i < (usb ? 60 : 20); i++) frame();
         if (usb) key(0x3A); else if (serial) order({1, 'M'}); else press(5);
+        if (usb) key(0x28); else if (serial) order({13}); else press(40);       // « Cartouche » est la ligne de départ
         for (int i = 0; i < 5; i++) frame();
         if (usb) key(0x51); else if (serial) { order({1, 'J', 4, 0}); order({1, 'J', 0, 0}); } else press(5);
         frame();
         picture("build/menu.ppm");
-        if (shot[32 + 2 * 45][104 + 2 * 50] != 0x000060) fail("menu absent de l'image");
+        if (shot[48 + 16 * 8][444] != 0x000060 || shot[48 + 16 * 6][444] != 0x00FFFF || shot[48][444] != 0x0000FF) fail("menu absent de l'image");
         if (usb) kbd.press(0, {0x28}); else if (serial) send(13); else top.button2 = 1;
         for (long i = 0; top.running && i < 40000000; i++) clock_();
         top.button2 = 0; kbd.press(0, {});
@@ -225,7 +227,9 @@ int main(int argc, char **argv)
             if (top.cart_present) fail("cartouche incomplète acceptée");
             frame(); frame(); frame();
             picture("build/abime.ppm");
-            if (shot[32 + 2 * 45][104 + 2 * 50] != 0x000060) fail("menu fermé malgré l'erreur");
+            bool red = false;
+            for (int x = 40; x < 680; x++) for (int y = 0; y < 16; y++) red |= shot[48 + 16 * 27 + y][x] == 0xFF4040;
+            if (shot[48 + 16 * 10][444] != 0x000060 || !red) fail("menu fermé malgré l'erreur");
             printf("machine, fichier abîmé sur la carte SD : %s\n", errors ? "ÉCHEC" : "OK");
             return errors != 0;
         }
@@ -254,6 +258,18 @@ int main(int argc, char **argv)
         if (!insert(ref.get(), 0, d) || (e && !insert(ref.get(), 1, e))) { printf("disquette %s illisible\n", d); return 1; }
         order({1, 'R'}); squale_reset(ref.get());
         while (!top.running) clock_();
+    }
+    if (getenv("AUTRE") || getenv("MUET")) {
+        auto tap = [](int m) { order({1, 'J', m, 0}); order({1, 'J', 0, 0}); };
+        order({1, 'M'});
+        if (getenv("AUTRE")) tap(8);                        // ROM, au-dessus de « Cartouche »
+        else { for (int i = 0; i < 3; i++) tap(4); for (int i = 0; i < 10; i++) tap(2); tap(4); }     // volume, puis « Réinitialiser »
+        drain(); send(13);
+        for (long i = 0; top.running && i < 4000000; i++) clock_();
+        if (top.running) fail("machine non relancée par le menu");
+        while (!top.running) clock_();
+        squale_reset(ref.get());
+        peak = 0;
     }
     ref->recording = getenv("ENREGISTRE") != nullptr;
     const char *late = getenv("TARD"), *text = getenv("MODEM");
@@ -336,6 +352,7 @@ int main(int argc, char **argv)
     }
     if (text) { printf("   émis par modem : « %s », Phosquale « %s »\n", typed.c_str(), typed_ref.c_str()); if (typed != typed_ref || typed.empty()) fail("émission du modem différente"); if (told != strlen(text)) fail("texte du modem incomplet"); }
     for (int d = 0; d < 2; d++) if (ref->fdc.disk[d]) check_disk(ref.get(), d);
+    if (getenv("MUET") && peak > 1) fail("du son malgré un volume nul");
     if (border) fail("bordure ou doublement des points");
     if (argc > 4) if (FILE *f = fopen(argv[4], "wb")) { fprintf(f, "P6\n256 256\n255\n"); fwrite(rgb, 3, 65536, f); fclose(f); squale_screenshot(ref.get(), (std::string(argv[4]) + ".ref.ppm").c_str()); }
     bool lax = getenv("LARGE") != nullptr;                  // programmes animés : l'écart est donné, pas jugé

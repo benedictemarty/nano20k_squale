@@ -6,6 +6,9 @@ P := $(abspath $(PHOSQUALE))
 # moniteur : « origine » (SQMON V2R1) ou « libre » (SQLMON, de Phosquale)
 MONITEUR ?= $(if $(wildcard $(P)/roms/sqmon_2r1.bin),origine,libre)
 MONITOR_ROM ?= $(P)/$(if $(filter libre,$(MONITEUR)),rom/moniteur.bin,roms/sqmon_2r1.bin)
+# second moniteur, à choisir dans le menu ; à défaut, le même
+OTHER_ROM ?= $(or $(wildcard $(P)/$(if $(filter libre,$(MONITEUR)),roms/sqmon_2r1.bin,rom/moniteur.bin)),$(MONITOR_ROM))
+nom = $(if $(findstring sqmon_2r1,$(1)),SQMON V2R1,$(or $(shell grep -ohm1 'SQLMON [0-9.]*[0-9]' $(P)/src/config.c),SQLMON))
 CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
 
 USB      := third_party/usb_hid_host/usb_hid_host.v
@@ -20,13 +23,15 @@ CFLAGS := -O2 -std=c11 -D_DEFAULT_SOURCE -I$(P)/include
 VERI  := verilator --cc --exe --build -j 0 -O3 -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP -Wno-BLKSEQ
 CXXF  := -std=c++17 -O2 -I$(P)/include
 BAUD  := 8
+VERSION := $(shell tail -1 VERSION_TRACKING | cut -d" " -f1)
+MENU_HEX := build/font.hex build/menu.hex
 FAST  := 10
 
 DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ay test-acia test-wd test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes demos prog flash clean FORCE
+.PHONY: all tests lint test-cpu test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes demos prog flash clean FORCE
 all: build/nano20k_squale.fs build/bande build/disquette
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
@@ -34,16 +39,22 @@ build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
 	$(CC) $(CFLAGS) -c -o $@ $<
 build/moniteur.choix: FORCE
 	@mkdir -p build
-	@echo '$(MONITOR_ROM)' | cmp -s - $@ || echo '$(MONITOR_ROM)' > $@
-build/monitor.hex: $(MONITOR_ROM) build/moniteur.choix
-	@test $$(stat -c %s $<) = 8192 || { echo "$< : 8192 octets attendus"; exit 1; }
-	xxd -c1 -p $< > $@
+	@echo '$(MONITOR_ROM) $(OTHER_ROM)' | cmp -s - $@ || echo '$(MONITOR_ROM) $(OTHER_ROM)' > $@
+build/monitor.hex: $(MONITOR_ROM) $(OTHER_ROM) build/moniteur.choix
+	@for f in $(MONITOR_ROM) $(OTHER_ROM); do test $$(stat -c %s $$f) = 8192 || { echo "$$f : 8192 octets attendus"; exit 1; }; done
+	cat $(MONITOR_ROM) $(OTHER_ROM) | xxd -c1 -p > $@
 build/charset.hex: tests/charset_hex.c $(P)/src/video/ef9365.c $(wildcard $(CHARSET_ROM))
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o build/charset_hex tests/charset_hex.c $(P)/src/video/ef9365.c
 	build/charset_hex $(CHARSET_ROM) > $@
 
-lint: build/charset.hex build/monitor.hex
+build/font.hex: tests/menu_hex.c $(P)/include/font.h VERSION_TRACKING build/moniteur.choix
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o build/menu_hex tests/menu_hex.c
+	build/menu_hex $(VERSION) '$(call nom,$(MONITOR_ROM))' '$(call nom,$(OTHER_ROM))' build/font.hex build/menu.hex
+build/menu.hex: build/font.hex
+
+lint: build/charset.hex build/monitor.hex $(MENU_HEX)
 	verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP -Wno-BLKSEQ --top-module squale_core $(VLT) $(CORE_RTL)
 	verilator --lint-only -Wall -Wno-UNUSEDSIGNAL --top-module hdmi_tx rtl/hdmi_tx.v rtl/tmds_encoder.v
 
@@ -59,6 +70,9 @@ build/acia/tb: tests/tb_acia.cpp rtl/acia6850.v build/core/io/acia6850.o
 build/wd/tb: tests/tb_wd1770.cpp tools/disquette.h rtl/wd1770.v build/core/io/wd1770.o build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
 	@rm -f $@
 	$(VERI) --public-flat-rw --top-module wd1770 --Mdir build/wd -CFLAGS "$(CXXF) -I$(CURDIR)/tools" -o tb rtl/wd1770.v $(CURDIR)/tests/tb_wd1770.cpp $(abspath $(filter %.o,$^))
+build/menu/tb: tests/tb_menu.cpp rtl/menu.v $(MENU_HEX)
+	@rm -f $@
+	$(VERI) --top-module menu --Mdir build/menu -CFLAGS "$(CXXF)" -o tb rtl/menu.v $(CURDIR)/tests/tb_menu.cpp
 build/tmds/tb: tests/tb_tmds.cpp rtl/tmds_encoder.v
 	@rm -f $@
 	$(VERI) --top-module tmds_encoder --Mdir build/tmds -CFLAGS "$(CXXF)" -o tb rtl/tmds_encoder.v $(CURDIR)/tests/tb_tmds.cpp
@@ -84,10 +98,10 @@ build/usb/tb: tests/tb_usb.cpp tests/usbmodel.h rtl/usb_input.v rtl/usb_hid_host
 	@rm -f $@
 	$(VERI) --top-module usb_input --pins-inout-enables --Mdir build/usb -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -LDFLAGS "-lm" \
 	  -o tb $(VLT) rtl/usb_input.v rtl/usb_hid_host_rom.v $(USB) $(CURDIR)/tests/tb_usb.cpp $(abspath $(PCORE))
-build/machine/tb: tools/bande.h tools/disquette.h tests/usbmodel.h tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
+build/machine/tb: tools/bande.h tools/disquette.h tests/usbmodel.h tests/sdmodel.h tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex $(MENU_HEX)
 	@rm -f $@
 	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) -GFAST_DIV=$(FAST) --pins-inout-enables --Mdir build/machine \
-	  -CFLAGS '$(CXXF) -I$(CURDIR)/tests -DBAUD=$(BAUD) -DFAST=$(FAST) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
+	  -CFLAGS '$(CXXF) -I$(CURDIR)/tests -DBAUD=$(BAUD) -DFAST=$(FAST) -DMONITOR=\"$(MONITOR_ROM)\" -DOTHER_ROM=\"$(OTHER_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
 	  -o tb $(VLT) $(CORE_RTL) $(CURDIR)/tests/tb_core.cpp $(abspath $(PCORE))
 
 test-cpu: build/cpu/tb
@@ -98,6 +112,8 @@ test-acia: build/acia/tb
 	build/acia/tb
 test-wd: build/wd/tb
 	build/wd/tb
+test-menu: build/menu/tb
+	build/menu/tb $(VERSION) '$(call nom,$(MONITOR_ROM))' '$(call nom,$(OTHER_ROM))' build/menu
 test-tmds: build/tmds/tb
 	build/tmds/tb
 test-hdmi: build/hdmi/tb
@@ -115,6 +131,8 @@ test-machine: build/bref.wav build/machine/tb build/sd/fait
 	USB=1 build/machine/tb 500 mf100
 	BANDE=build/bref.wav TARD=600:m2000 build/machine/tb 780 c
 	BANDE=build/bref.wav RAPIDE=1 TARD=600:m3000 build/machine/tb 780 c
+	AUTRE=1 build/machine/tb 400 ""
+	@if [ -f $(P)/cartouches/invasion.rom ]; then MUET=1 build/machine/tb 400 1 $(P)/cartouches/invasion.rom; fi
 	ENREGISTRE=1 build/machine/tb 700 sf100f130f100
 	@if [ -f $(P)/cartouches/terminal.rom ]; then MODEM="BONJOUR LE SQUALE" TARD=400:salut build/machine/tb 700 n $(P)/cartouches/terminal.rom; else echo "terminal.rom absente, essai du modem sauté"; fi
 	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
@@ -125,12 +143,12 @@ test-disquettes: build/machine/tb
 	@if [ -f build/essai-invasion.imd ]; then DISQUE=build/essai-invasion.imd build/machine/tb 750 ""; else echo "invasion.imd absente, essai sauté"; fi
 	@if [ -f build/essai-systeme.imd ]; then DISQUE=build/essai-systeme.imd DISQUE2=build/essai-systeme.imd TARD="440:/|560:build 1.essai/|900:abc/|1020:#/" \
 	  build/machine/tb 1350 ""; else echo "SQDOS absent, essai sauté"; fi
-tests: lint test-cpu test-ay test-acia test-wd test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes
+tests: lint test-cpu test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done
 
-build/nano20k_squale.json: $(TOP_RTL) build/charset.hex build/monitor.hex
+build/nano20k_squale.json: $(TOP_RTL) build/charset.hex build/monitor.hex $(MENU_HEX)
 	$(OSS)/bin/yosys -q -l build/yosys.log -p "read_verilog -sv $(TOP_RTL); synth_gowin -top top_nano20k -json $@; tee -o build/stat.txt stat"
 build/pnr.json: build/nano20k_squale.json constraints/nano20k.cst
 	$(OSS)/bin/nextpnr-himbaechel --device $(DEVICE) --vopt family=$(FAMILY) --vopt cst=constraints/nano20k.cst --freq 27 \

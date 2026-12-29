@@ -4,13 +4,13 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.6.0** : la machine démarre, emploie des cartouches, cassettes et disquettes envoyées par le PC et appelle par modem, **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
+**Version 0.7.0** : la machine démarre, emploie des cartouches, cassettes et disquettes envoyées par le PC et appelle par modem, **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
 
 | Fait | Absent |
 |---|---|
 | 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, disquettes et modem sans PC |
-| moniteur d'origine ou SQLMON | |
-| cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran | crayon lumineux, imprimante |
+| moniteur d'origine et SQLMON, au choix dans le menu | |
+| cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran comme dans Phosquale | crayon lumineux, imprimante |
 | cassette en lecture et écriture, modem, par le PC | |
 | deux lecteurs de disquettes (WD1770), images `.imd` et `.dsk` envoyées par le PC | |
 | clavier ou manette USB, sur une prise à ajouter | |
@@ -22,11 +22,11 @@ Il faut [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) dans `~/
 
 ```sh
 make                      # build/nano20k_squale.fs
-make MONITEUR=libre       # avec SQLMON ; « origine » par défaut si roms/sqmon_2r1.bin est dans Phosquale
+make MONITEUR=libre       # démarre sur SQLMON ; « origine » par défaut si roms/sqmon_2r1.bin est dans Phosquale
 make prog                 # charge jusqu'à l'extinction ; make flash : écrit pour de bon
 ```
 
-Le moniteur et les caractères sont inclus dans le fichier `.fs` : ils ne sont pas dans ce dépôt, mais lus dans Phosquale.
+Le moniteur, les caractères et la police du menu sont inclus dans le fichier `.fs` : ils ne sont pas dans ce dépôt, mais lus dans Phosquale.
 
 ## Utiliser
 
@@ -37,8 +37,24 @@ Sans écran libre : `tools/ecran.sh` montre la carte dans une fenêtre du PC, pa
 ### Cartouches sur micro-SD
 
 Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16. exFAT, fréquent au-delà de 32 Go, n'est pas lu.
-**S2** ouvre le menu, puis passe à la suivante ; **S2 tenu 0,7 s** choisit. « Sans cartouche » retire celle en place. Le menu se ferme seul après 20 s.
-La machine continue de tourner pendant que le menu est ouvert. Seuls les noms courts (8 + 3 lettres) sont montrés, et 63 fichiers au plus.
+Dans le menu (ci-dessous), `Cartouche` donne la liste ; `Retirer` enlève celle en place. Seuls les noms courts (8 + 3 lettres) sont montrés, et 63 fichiers au plus.
+
+### Menu à l'écran
+
+Il a la présentation du menu F1 de Phosquale. On l'ouvre par **S2**, par F1 au clavier USB, ou par F1 dans `squale.py clavier`.
+
+| | Bouton S2 | Clavier ou manette |
+|---|---|---|
+| ligne suivante | appui court | haut, bas |
+| activer | tenu 0,7 s | Entrée ou tir |
+| changer une valeur | tenu 0,7 s | gauche, droite |
+| revenir, fermer | seul, après 20 s | Échap |
+
+- **ROM** : passe du moniteur d'origine (SQMON V2R1) à SQLMON et retour ; la machine est relancée.
+- **Magnétophone** : Entrée rembobine. **Lecture accélérée** : 16 fois plus vite. **Volume** : de 0 à 100 %, HDMI et haut-parleur.
+- Cassette, disquettes et modem : le menu montre leur état ; ils se commandent depuis le PC.
+
+La machine continue de tourner derrière. Volume et moniteur reviennent à leur valeur de départ quand on éteint la carte.
 
 ### Clavier ou manette USB
 
@@ -49,7 +65,7 @@ La carte n'a pas de prise pour cela : il faut en câbler une, avec deux résista
 |---|---|
 | lettres, chiffres, signes, flèches, Shift, Ctrl, Verr. Maj. | comme dans Phosquale, à la gravure ; `<` donne le point |
 | pavé numérique 8, 2, 4, 6 et 0 | manette 1 et tir |
-| F1 ; flèches, Entrée, Échap | menu des cartouches |
+| F1 ; flèches, Entrée, Échap | menu |
 | F5 | relance la machine |
 
 Le Squale démarre verrouillé en majuscules : appuyer une fois sur Shift avant de taper des chiffres. Une manette USB sert de manette 1.

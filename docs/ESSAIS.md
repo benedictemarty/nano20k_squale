@@ -1,4 +1,4 @@
-# Essais, version 0.6.0
+# Essais, version 0.7.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -13,6 +13,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
 | Disquettes, version 0.6.0 | image de 320 Kio envoyée et vérifiée en 8,5 s, relue identique ; SQDOS démarre, écrit un fichier relu mot pour mot sur le PC, formate une disquette jugée bonne par l'outil de SQDOS |
 | Image des disquettes, version 0.6.0 | Invasion : titre, scores, partie ; SQDOS : invite et `CAT` ; FLEX et Forth-83 : page d'accueil comme dans Phosquale, clavier compris (environ 20 s de démarrage) |
+| Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
 | Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
@@ -38,6 +39,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, bou
 | Cassette lue aux deux vitesses, cassette écrite, modem, machine entière | mêmes écrans et mêmes octets que Phosquale |
 | WD1770 contre celui de Phosquale, commandes, retards et formatages au hasard | 1 800 commandes, 333 512 676 cycles, 0 écart |
 | Disquettes, machine entière : Invasion, SQDOS et deux lecteurs, FLEX et Forth-83 | 0 point d'écart, même contenu à la fin |
+| Menu à l'écran, tous les états, contre le dessin attendu d'après Phosquale | 0 point d'écart |
 | Codage TMDS | tout octet se décode, équilibre tenu |
 | HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |

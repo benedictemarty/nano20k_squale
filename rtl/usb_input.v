@@ -11,7 +11,7 @@ module usb_input (
     output reg  [2:0]  mods,            // Ctrl, Shift, Lock
     output reg  [7:0]  joy,
     output reg         restart,         // F5 tenue
-    output reg         menu_toggle, menu_up, menu_down, menu_ok, menu_esc,       // un clk
+    output reg         menu_toggle, menu_up, menu_down, menu_left, menu_right, menu_ok, menu_esc,       // un clk
     output reg         present
 );
     // ---- domaine à 12 MHz ----
@@ -143,8 +143,8 @@ module usb_input (
             j = j | stick(k[i_]);
         end
     end
-    wire [4:0] now = {has(8'h3A), has(8'h52) || j[3], has(8'h51) || j[2], has(8'h28) || has(8'h58) || j[7], has(8'h29)};
-    reg  [4:0] was;
+    wire [6:0] now = {has(8'h3A), has(8'h52) || j[3], has(8'h51) || j[2], has(8'h50) || j[1], has(8'h4F) || j[0], has(8'h28) || has(8'h58) || j[7], has(8'h29)};
+    reg  [6:0] was;
     always @(posedge clk) begin
         mute <= menu_open || (mute && ({k[0], k[1], k[2], k[3]} != 32'd0 || pad != 8'd0));
         keys <= menu_open || mute ? 64'd0 : matrix;
@@ -152,8 +152,8 @@ module usb_input (
         mods <= menu_open || mute ? 3'd0 : {m[0] || m[4], m[1] || m[5], has(8'h39)};
         restart <= has(8'h3E);
         was <= now;
-        {menu_toggle, menu_up, menu_down, menu_ok, menu_esc} <= now & ~was & {1'b1, {4{menu_open}}};
-        if (rst) begin mute <= 1'b0; was <= 5'd0; {menu_toggle, menu_up, menu_down, menu_ok, menu_esc} <= 5'd0; end
+        {menu_toggle, menu_up, menu_down, menu_left, menu_right, menu_ok, menu_esc} <= now & ~was & {1'b1, {6{menu_open}}};
+        if (rst) begin mute <= 1'b0; was <= 7'd0; {menu_toggle, menu_up, menu_down, menu_left, menu_right, menu_ok, menu_esc} <= 7'd0; end
     end
 endmodule
 `default_nettype wire
