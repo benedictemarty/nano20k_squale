@@ -14,10 +14,16 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
     output reg  [7:0]  cpu_q,
     // cartouche
     input  wire        cart_we,         // un clk
-    input  wire [15:0] cart_waddr,
+    input  wire        tape_we,         // avec cart_we : vers la bande
+    input  wire [20:0] cart_waddr,
     input  wire [7:0]  cart_wdata,
     input  wire [15:0] cart_addr,
     output reg  [7:0]  cart_q,
+    // bande : 2 Mio
+    input  wire        tape_rd,         // jusqu'à tape_ok
+    input  wire [20:0] tape_addr,
+    output reg         tape_ok,
+    output reg  [7:0]  tape_q,
     // puce
     output reg         cs_n, ras_n, cas_n, we_n,
     output reg  [1:0]  ba,
@@ -32,12 +38,15 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
     reg [12:0] boot;
     reg [4:0]  t;
     reg        pend;                    // octet de cartouche à écrire
-    reg [15:0] paddr;
+    reg [20:0] paddr;
+    reg        ptape;
     reg [7:0]  pdata;
     reg        busy, bwe;               // créneau en cours
-    reg [15:0] baddr;
+    reg [20:0] baddr;
     reg [7:0]  bdata;
-    reg        bcart;
+    reg        bcart, btape;
+    wire       tape_turn = !pend && tape_rd && !tape_ok;         // la cartouche attend un cycle
+    wire [20:0] side = pend ? paddr : tape_turn ? tape_addr : {5'd0, cart_addr};
     wire       slot_cpu  = t == 5'd0;
     wire       slot_cart = t == 5'd10;
 
@@ -45,8 +54,9 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
         {cs_n, ras_n, cas_n, we_n} <= NOP;
         dq_oe <= 1'b0;
         dqm   <= 4'b0000;
+        tape_ok <= 1'b0;
         t <= cyc ? 5'd0 : t == 5'd31 ? 5'd31 : t + 5'd1;
-        if (cart_we) begin pend <= 1'b1; paddr <= cart_waddr; pdata <= cart_wdata; end
+        if (cart_we) begin pend <= 1'b1; paddr <= cart_waddr; ptape <= tape_we; pdata <= cart_wdata; end
 
         if (!ready) begin
             boot <= boot + 13'd1;
@@ -64,12 +74,13 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
             if ((slot_cpu && cpu_en) || slot_cart) begin
                 busy  <= 1'b1;
                 bcart <= slot_cart;
+                btape <= tape_turn;
                 bwe   <= slot_cart ? pend : cpu_we;
-                baddr <= slot_cart ? (pend ? paddr : cart_addr) : cpu_addr;
+                baddr <= slot_cart ? side : {5'd0, cpu_addr};
                 bdata <= slot_cart ? pdata : cpu_din;
                 {cs_n, ras_n, cas_n, we_n} <= ACT;
-                ba <= {1'b0, slot_cart};
-                a  <= {5'd0, slot_cart ? (pend ? paddr[15:10] : cart_addr[15:10]) : cpu_addr[15:10]};
+                ba <= !slot_cart ? 2'd0 : (pend ? ptape : tape_turn) ? 2'd2 : 2'd1;
+                a  <= slot_cart ? side[20:10] : {5'd0, cpu_addr[15:10]};
                 if (slot_cart && !cart_we) pend <= 1'b0;
             end
             if (busy && (t == 5'd2 || t == 5'd12)) begin
@@ -80,15 +91,16 @@ module sdram32 #(parameter INIT = 5400) (   // 200 µs
             if (busy && (t == 5'd4 || t == 5'd14)) begin
                 busy <= 1'b0;
                 if (!bwe) begin
-                    if (bcart) cart_q <= dq_i[8*baddr[1:0] +: 8];
-                    else       cpu_q  <= dq_i[8*baddr[1:0] +: 8];
+                    if (!bcart)     cpu_q  <= dq_i[8*baddr[1:0] +: 8];
+                    else if (btape) begin tape_q <= dq_i[8*baddr[1:0] +: 8]; tape_ok <= 1'b1; end
+                    else            cart_q <= dq_i[8*baddr[1:0] +: 8];
                 end
             end
             if (t == 5'd20) {cs_n, ras_n, cas_n, we_n} <= REF;
         end
         if (rst) begin
             boot <= 13'd0; ready <= 1'b0; busy <= 1'b0; pend <= 1'b0; t <= 5'd31; cpu_q <= 8'd0; cart_q <= 8'hFF;
-            bwe <= 1'b0; bcart <= 1'b0; ba <= 2'd0; a <= 11'd0;
+            bwe <= 1'b0; bcart <= 1'b0; btape <= 1'b0; tape_ok <= 1'b0; tape_q <= 8'd0; ba <= 2'd0; a <= 11'd0;
         end
     end
 endmodule

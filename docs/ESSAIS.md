@@ -1,4 +1,4 @@
-# Essais, version 0.4.0
+# Essais, version 0.5.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -11,6 +11,9 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cartouches, version 0.3.0 | terminal.rom (1 Kio) marche, Invasion (28 Kio) se bloque |
 | Contrôle de la SDRAM (`tools/testram.py`), 0.3.0 puis 0.3.1 | bloqué, puis 7 minutes sans erreur affichée |
 | Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
+| Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
+| Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
+| Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
 | Écriture en mémoire permanente, version 0.4.0 | relue et vérifiée ; la carte redémarre dessus |
 | Son par HDMI, version 0.4.0 | Invasion s'entend ; note de 437,5 Hz mesurée à 437,49998 Hz, sans coupure pendant une minute, image stable |
 
@@ -27,6 +30,8 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, bou
 | 6809 contre celui de Phosquale : registres, écritures, durée | 3 000 000 instructions au hasard, 0 écart |
 | SYNC, CWAI, NMI avant et après LDS | conformes à la fiche ; CWAI n'est pas comparé à Phosquale |
 | Son de l'AY contre Phosquale | 2 100 000 pas, 0 écart |
+| ACIA 6850 contre celle de Phosquale | 60 000 000 cycles, 0 écart |
+| Cassette lue aux deux vitesses, cassette écrite, modem, machine entière | mêmes écrans et mêmes octets que Phosquale |
 | Codage TMDS | tout octet se décode, équilibre tenu |
 | HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |

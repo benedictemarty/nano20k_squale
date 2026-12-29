@@ -7,6 +7,7 @@ module top_nano20k (
     output wire        sd_cs_n, sd_clk, sd_cmd,
     input  wire        sd_dat0,
     input  wire        uart_rx,
+    output wire        uart_tx,
     inout  wire        usb_dp, usb_dm,
     output wire        tmds_clk_p, tmds_clk_n,
     output wire [2:0]  tmds_d_p, tmds_d_n,
@@ -51,15 +52,15 @@ module top_nano20k (
     wire [7:0] r, g, b;
     wire [9:0] x, y;
     wire signed [15:0] sample;
-    wire       de, hs, vs, running, cart, k7, rx_seen, usb_present;
+    wire       de, hs, vs, running, cart, k7, rx_seen, usb_present, tape_on;
     squale_core #(.CHARSET("build/charset.hex"), .ROM("build/monitor.hex")) core (
-        .clk(clk), .por(por), .button(btn_s1), .rx(uart_rx),
+        .clk(clk), .por(por), .button(btn_s1), .rx(uart_rx), .tx(uart_tx),
         .usb_clk(usb_clk), .usb_dp(usb_dp), .usb_dm(usb_dm), .usb_present(usb_present),
         .button2(btn_s2), .card_cs_n(sd_cs_n), .card_sck(sd_clk), .card_mosi(sd_cmd), .card_miso(sd_dat0),
         .sd_cs_n(O_sdram_cs_n), .sd_ras_n(O_sdram_ras_n), .sd_cas_n(O_sdram_cas_n), .sd_we_n(O_sdram_wen_n),
         .sd_ba(O_sdram_ba), .sd_a(O_sdram_addr), .sd_dqm(O_sdram_dqm), .sd_dq_o(dq_o), .sd_dq_oe(dq_oe), .sd_dq_i(IO_sdram_dq),
         .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .x(x), .y(y), .sample(sample), .i2s_bck(i2s_bck), .i2s_ws(i2s_ws), .i2s_sd(i2s_sd),
-        .running(running), .cart_present(cart), .k7_led(k7), .rx_seen(rx_seen));
+        .running(running), .cart_present(cart), .k7_led(k7), .rx_seen(rx_seen), .tape_on(tape_on));
     assign amp_en = !por;
 
     wire [9:0] qr, qg, qb;
@@ -75,7 +76,7 @@ module top_nano20k (
         beat <= por ? 25'd0 : beat + 25'd1;
         rxt  <= por ? 22'd0 : rx_seen ? 22'h3FFFFF : rxt == 22'd0 ? 22'd0 : rxt - 22'd1;
     end
-    assign leds_n = ~{usb_present, k7, rxt != 22'd0, cart, running, beat[24]};
+    assign leds_n = ~{usb_present, k7 || tape_on, rxt != 22'd0, cart, running, beat[24]};
 endmodule
 
 module serdes (input wire clk, fast, rst, input wire [9:0] d, output wire p, n);

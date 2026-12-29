@@ -2,6 +2,8 @@
 // La machine entière : commandes par le port série, SDRAM modélisée, image prise sur la sortie vidéo et comparée à Phosquale.
 // Usage : tb IMAGES TOUCHES [CARTOUCHE] [CAPTURE.ppm]
 // Avec SD=image dans l'environnement, la cartouche doit y être le premier fichier : elle est choisie dans le menu, par S2 ou, si SERIE=1, par le port série.
+// BANDE=x.wav : cassette, donnée aux deux ; RAPIDE=1 : 16 fois plus vite pour la carte. TARD="image:touches" : seconde frappe.
+// ENREGISTRE=1 : compare ce que les deux écrivent sur cassette. MODEM=texte : un serveur ouvert ici répond aux deux ; rien ne sort de l'ordinateur.
 // Avec USB=1, le menu et les touches passent par un clavier USB.
 #include "Vsquale_core.h"
 #include "sdmodel.h"
@@ -16,7 +18,12 @@
 #include <vector>
 extern "C" {
 #include "squale.h"
+#include "../tools/bande.h"
 }
+#include <arpa/inet.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
 extern "C" const uint8_t open_rom[0x2000] = {};             // demandé par Phosquale, inutilisé ici
 static VerilatedContext ctx;
 static Vsquale_core top{&ctx};
@@ -68,6 +75,20 @@ static std::deque<bool> line;                               // bits à émettre,
 static int bitpos;
 static void send(uint8_t v) { line.push_back(0); for (int i = 0; i < 8; i++) line.push_back(v >> i & 1); line.push_back(1); }
 static SdCard sd;
+static std::vector<std::pair<char, int>> mail;              // messages de la carte : lettre, valeur
+static void hear(bool tx)
+{
+    static int cnt, n, byte, part, letter;
+    if (!n) { if (!tx) { n = 1; cnt = BAUD + BAUD / 2; byte = 0; } return; }
+    if (--cnt > 1) return;
+    cnt = BAUD + 1;
+    if (n <= 8) { byte |= tx << (n - 1); n++; return; }
+    n = 0;
+    if (!tx) fail("trame vers le PC");
+    if (part == 0) { if (byte != 1) fail("message vers le PC"); else part = 1; }
+    else if (part == 1) { letter = byte; part = 2; }
+    else { mail.push_back({(char)letter, byte}); part = 0; }
+}
 static UsbKeyboard kbd;
 static long ticks;
 static uint32_t shot[624][864];
@@ -92,6 +113,7 @@ static void clock_()
         top.usb_dm = en ? top.usb_dm__out : kbd.dm;
         top.usb_clk = 0; top.eval(); top.usb_clk = 1; top.eval();
     }
+    hear(top.tx);
     ticks++; since++;
     if (top.de != (top.x < 720 && top.y < 576)) fail("position donnée à l'émetteur HDMI");
     if (top.de) { if (sy < 624 && sx < 864) shot[sy][sx] = top.r << 16 | top.g << 8 | top.b; sx++; }
@@ -172,7 +194,42 @@ int main(int argc, char **argv)
         while (!top.running) clock_();
         if (!top.cart_present) fail("cartouche non reçue");
     }
+    static bande_t band, saved;
+    if (const char *w = getenv("BANDE")) {
+        if (!squale_load_tape(ref.get(), w) || !bande_lit(&band, &ref->tape)) { printf("bande %s illisible\n", w); return 1; }
+        if (getenv("RAPIDE")) { send(1); send('S'); send(1); }
+        send(1); send('B'); send(band.n); send(band.n >> 8); send(band.n >> 16);
+        for (size_t i = 0; i < band.n; i++) send(band.d[i]);
+        while (!line.empty()) clock_();
+        order({1, 'R'}); squale_reset(ref.get());           // les deux repartent ensemble
+        while (!top.running) clock_();
+    }
+    ref->recording = getenv("ENREGISTRE") != nullptr;
+    const char *late = getenv("TARD"), *text = getenv("MODEM");
+    int server = -1, peer = -1, credit = 32; size_t told = 0, seen = 0; int call = -1;
+    std::string typed, typed_ref;                           // ce que chaque machine émet
+    if (text) {
+        sockaddr_in a{}; a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); socklen_t l = sizeof a;
+        server = socket(AF_INET, SOCK_STREAM, 0);
+        if (bind(server, (sockaddr *)&a, l) || listen(server, 1) || getsockname(server, (sockaddr *)&a, &l)) return 1;
+        squale_plug_modem(ref.get(), modem_open(("127.0.0.1:" + std::to_string(ntohs(a.sin_port))).c_str()));
+    }
     for (int f = 0; f < count; f++) {
+        if (late && f == atoi(late)) { for (const char *p = strchr(late, ':') + 1; *p; p++) send(*p); squale_type(ref.get(), strchr(late, ':') + 1); }
+        if (text) {
+            pollfd p{server, POLLIN, 0};
+            if (peer < 0 && poll(&p, 1, 0) > 0) { peer = accept(server, nullptr, nullptr); if (write(peer, text, strlen(text)) < 0) return 1; }
+            char b;
+            while (peer >= 0 && recv(peer, &b, 1, MSG_DONTWAIT) == 1) typed_ref += b;
+            for (; seen < mail.size(); seen++) {
+                auto [k, v] = mail[seen];
+                if (k == 'L' && v) { call = f; send(1); send('P'); send(1); }
+                if (k == 'L' && !v) call = -1;
+                if (k == 'A') credit++;
+                if (k == 'T') typed += (char)(v & 127);
+            }
+            for (; call >= 0 && f > call + 25 && credit && told < strlen(text); told++, credit--) { send(1); send('D'); send(text[told]); }
+        }
         if (f == 95 && !usb) for (const char *p = argv[2]; *p; p++) send(*p);
         if (f == 100 && *argv[2] && !usb) squale_type(ref.get(), argv[2]);
         if (usb && *argv[2]) {                              // mêmes touches aux mêmes images des deux côtés
@@ -209,6 +266,18 @@ int main(int argc, char **argv)
     }
     if (!kbd.error.empty()) fail(kbd.error.c_str());
     if (usb && !top.usb_present) fail("clavier USB non reconnu");
+    if (getenv("ENREGISTRE")) {
+        tape_t t = {};
+        std::vector<float> s(ref->rec.len);
+        for (size_t i = 0; i < s.size(); i++) s[i] = ref->rec.data[i] / 32768.f;
+        if (s.empty() || !tape_demod(&t, s.data(), s.size(), REC_RATE) || !bande_lit(&saved, &t)) fail("Phosquale n'a rien enregistré");
+        std::vector<int> a, b; int open = 0, closed = 0;
+        for (size_t i = 0; i < saved.n; ) { int k = saved.d[i], l = saved.d[i + 1] << 8 | saved.d[i + 2]; i += 3; if (k == 2) while (l--) a.push_back(saved.d[i++]); }
+        for (auto [k, v] : mail) { if (k == 'W') b.push_back(v); if (k == 'R') (v ? open : closed)++; }
+        printf("   enregistrés : %zu octets, Phosquale %zu\n", b.size(), a.size());
+        if (a != b || open != 1 || closed != 1) fail("enregistrement différent");
+    }
+    if (text) { printf("   émis par modem : « %s », Phosquale « %s »\n", typed.c_str(), typed_ref.c_str()); if (typed != typed_ref || typed.empty()) fail("émission du modem différente"); if (told != strlen(text)) fail("texte du modem incomplet"); }
     if (border) fail("bordure ou doublement des points");
     if (argc > 4) if (FILE *f = fopen(argv[4], "wb")) { fprintf(f, "P6\n256 256\n255\n"); fwrite(rgb, 3, 65536, f); fclose(f); squale_screenshot(ref.get(), (std::string(argv[4]) + ".ref.ppm").c_str()); }
     bool lax = getenv("LARGE") != nullptr;                  // programmes animés : l'écart est donné, pas jugé

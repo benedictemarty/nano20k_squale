@@ -29,7 +29,12 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     input  wire [7:0]  px, py,
     output wire [3:0]  pixel,
     output wire        blank,       // aucun affichage : écriture rapide
-    output wire        led
+    output wire        led,
+    // ACIA : cassette et modem
+    input  wire        rxd, dcd, rx_fast,
+    output wire        rts, opened, reading, sent,
+    output wire [7:0]  sent_data,
+    output wire        tape_mode, line_taken
 );
     wire io     = bus_addr[15:8] == 8'hF0 && !bus_addr[7];
     assign is_ram = bus_addr[15:12] != 4'hF;
@@ -85,6 +90,17 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     pia6821 u72 (.clk(clk), .rst(rst), .en(cycle), .cs(bus_en && cs[4] && bus_addr[3]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(cart_pia_q),
                  .pa_in(cart_present ? cart_q : 8'hFF)                        /* sinon lignes au niveau haut */, .pb_in(8'hFF), .pa(cpa), .pb(prt), .ca1(1'b0), .cb1(1'b0), .ca2(cart_ck), .cb2(strobe));
 
+    // ACIA : l'ouverture est la première écriture de réglage qui suit une réinitialisation
+    wire [7:0] acia_q;
+    wire       acia_held;
+    assign tape_mode  = reg1[4];
+    assign line_taken = reg1[5];
+    assign opened  = wr && cs[5] && !bus_addr[0] && acia_held && bus_din[1:0] != 2'd3;
+    assign reading = bus_din[6:5] == 2'd2;
+    acia6850 acia (.clk(clk), .rst(rst), .en(cycle), .cs(bus_en && cs[5]), .we(bus_we), .rs(bus_addr[0]), .din(bus_din), .dout(acia_q),
+                   .rxd(rxd), .dcd(dcd), .rx_fast(rx_fast), .tx_fast(reg1[4]), .rts(rts), .held(acia_held),
+                   /* verilator lint_off PINCONNECTEMPTY */ .txd() /* verilator lint_on PINCONNECTEMPTY */, .sent(sent), .data(sent_data));
+
     wire [7:0] ay_q;
     reg [1:0] quarter;
     always @(posedge clk) if (rst) quarter <= 2'd0; else if (cycle) quarter <= quarter + 2'd1;
@@ -99,7 +115,7 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
         if (cs[2]) bus_dout = {latch[3:0], latch[7:4]};
         if (cs[3]) bus_dout = {latch[11:8], latch[15:12]};
         if (cs[4]) bus_dout = bus_addr[2] ? kbd_q : bus_addr[3] ? cart_pia_q : 8'hFF;
-        if (cs[5]) bus_dout = bus_addr[0] ? 8'h00 : 8'h06;       // ACIA absente : émetteur libre, pas de porteuse
+        if (cs[5]) bus_dout = acia_q;
         if (cs[6]) bus_dout = ay_q;
     end
 endmodule

@@ -4,13 +4,14 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.4.0** : la machine démarre et joue des cartouches envoyées par le PC **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
+**Version 0.5.0** : la machine démarre, joue des cartouches et des cassettes envoyées par le PC et appelle par modem, **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
 
 | Fait | Absent |
 |---|---|
-| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, modem (ACIA 6850) |
-| moniteur d'origine ou SQLMON | disquettes (WD1770) |
+| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | disquettes (WD1770) |
+| moniteur d'origine ou SQLMON | cassette et modem sans PC |
 | cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran | crayon lumineux, imprimante |
+| cassette en lecture et écriture, modem, par le PC | |
 | clavier ou manette USB, sur une prise à ajouter | |
 | image HDMI 576p, son par HDMI et sur la prise haut-parleur | |
 
@@ -64,7 +65,27 @@ python3 tools/squale.py retirer            # relance sans cartouche
 Port par défaut `/dev/ttyUSB1`, sinon `--port` avant l'action. Il faut pyserial. La cartouche est perdue à l'extinction.
 Un terminal ne signale pas le relâchement des touches : les flèches sont tenues 0,6 s, ce qui est peu commode pour jouer.
 
-Voyants : battement, machine en marche, cartouche, réception série, relais de cassette, clavier ou manette USB.
+### Cassettes
+
+```sh
+python3 tools/squale.py cassette ../Phosquale/cassettes/invasion.wav --rapide    # puis E dans le moniteur : charge et lance ; C charge seulement
+python3 tools/squale.py rembobiner                                              # ou F7 dans « clavier »
+python3 tools/squale.py clavier --enregistre sauvegarde.wav                     # puis S, trois adresses, pour enregistrer
+```
+
+Sans `--rapide`, la bande va à la vitesse d'époque : plus de quatre minutes pour Invasion. La lecture part quand le Squale écoute. `make build/bande` est nécessaire.
+Relancer la machine rembobine ; éteindre la carte efface la bande.
+
+### Modem
+
+```sh
+python3 tools/squale.py cartouche ../Phosquale/cartouches/terminal.rom
+python3 tools/squale.py clavier --modem HOTE:PORT
+```
+
+L'appel part quand un programme du Squale prend la ligne : 1 200 bauds en réception, 75 en émission. **Rien n'est chiffré** : ne pas y taper de mot de passe.
+
+Voyants : battement, machine en marche, cartouche, réception série, cassette, clavier ou manette USB.
 
 ## Essais
 

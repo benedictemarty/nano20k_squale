@@ -5,6 +5,9 @@
 //   01 'E'            retire la cartouche et relance      01 'R'  relance
 //   01 'K' code       touche : bit 7 enfoncée, bits 5 à 3 rangée, bits 2 à 0 place ; places 0 des rangées 0 à 2 : Shift, Ctrl, Lock
 //   01 'M'            ouvre ou ferme le menu ; menu ouvert, manette 1, Ret et Échap y vont au lieu d'aller à la machine
+//   01 'B' taille (3 octets, bas d'abord), données : bande, voir line.v ; la machine continue ; taille 0 : retire la bande
+//   01 'V' rembobine    01 'S' 0/1 : bande à vitesse réelle ou 16 fois plus rapide
+//   01 'P' 0/1 : porteuse du modem    01 'D' v : caractère reçu par le modem    01 'I' : demande l'état, voir uplink.v
 //   01 'J' m1 m2      manettes : bits 0 à 3 droite, gauche, bas, haut ; bit 7 tir
 `default_nettype none
 module serial_link #(parameter SECOND = 27_000_000) (
@@ -25,13 +28,19 @@ module serial_link #(parameter SECOND = 27_000_000) (
     output reg         cart_present,
     output reg  [15:0] cart_last,
     output reg         cart_we,
-    output reg  [15:0] cart_waddr,
+    output reg  [20:0] cart_waddr,
+    output reg         tape_we,         // avec cart_we
+    output reg  [20:0] tape_size,
+    output reg         rewind, fast,
+    input  wire        line_taken,
+    output reg         carrier, char_valid, hello,
     output reg  [7:0]  cart_wdata
 );
-    localparam TEXT = 3'd0, CMD = 3'd1, KEY = 3'd2, JOY1 = 3'd3, JOY2 = 3'd4, SIZE1 = 3'd5, SIZE2 = 3'd6, LOAD = 3'd7;
-    reg [2:0]  st;
+    localparam TEXT = 4'd0, CMD = 4'd1, KEY = 4'd2, JOY1 = 4'd3, JOY2 = 4'd4, SIZE1 = 4'd5, SIZE2 = 4'd6, LOAD = 4'd7,
+               TAPE1 = 4'd8, TAPE2 = 4'd9, TAPE3 = 4'd10, TAPE = 4'd11, SPEED = 4'd12, CARRIER = 4'd13, CHAR = 4'd14;
+    reg [3:0]  st;
     reg [24:0] idle;
-    reg [15:0] waddr;
+    reg [20:0] waddr, tsize;
     reg [63:0] held;
     reg [2:0]  hmods;
 
@@ -58,7 +67,9 @@ module serial_link #(parameter SECOND = 27_000_000) (
     assign mods = hmods | {down && ctl, (down && k[7] && k[6]) || ts == UNLOCK, 1'b0};
 
     always @(posedge clk) begin
-        cart_we <= 1'b0;
+        cart_we <= 1'b0; tape_we <= 1'b0;
+        {rewind, char_valid, hello} <= 3'd0;
+        if (!line_taken) carrier <= 1'b0;
         {menu_toggle, menu_ok, menu_esc} <= 3'd0;
         idle <= rx_valid || st == TEXT ? 25'd0 : idle + 25'd1;
         if (halt && st == TEXT && restarted) halt <= 1'b0;
@@ -75,6 +86,12 @@ module serial_link #(parameter SECOND = 27_000_000) (
                     "M": menu_toggle <= 1'b1;
                     "K": st <= KEY;
                     "J": st <= JOY1;
+                    "B": begin st <= TAPE1; tape_size <= 21'd0; end
+                    "V": rewind <= 1'b1;
+                    "S": st <= SPEED;
+                    "P": st <= CARRIER;
+                    "D": st <= CHAR;
+                    "I": hello <= 1'b1;
                     default: ;
                 endcase
             end
@@ -87,16 +104,23 @@ module serial_link #(parameter SECOND = 27_000_000) (
                     default: ;
                 endcase else held[rx[5:0]] <= rx[7];
             end
+            SPEED: begin fast <= rx[0]; st <= TEXT; end
+            CARRIER: begin carrier <= rx[0] && line_taken; st <= TEXT; end
+            CHAR: begin cart_wdata <= rx; char_valid <= 1'b1; st <= TEXT; end
+            TAPE1: begin tsize[7:0] <= rx; st <= TAPE2; end
+            TAPE2: begin tsize[15:8] <= rx; st <= TAPE3; end
+            TAPE3: begin tsize[20:16] <= rx[4:0]; waddr <= 21'd0; st <= {rx[4:0], tsize[15:0]} == 21'd0 ? TEXT : TAPE; end
             JOY1: begin joy1 <= rx & 8'h8F; st <= JOY2; end
             JOY2: begin joy2 <= rx & 8'h8F; st <= TEXT; end
             SIZE1: begin cart_last[7:0] <= rx; st <= SIZE2; end
-            SIZE2: begin cart_last <= {rx, cart_last[7:0]} - 16'd1; waddr <= 16'd0; st <= LOAD; end
+            SIZE2: begin cart_last <= {rx, cart_last[7:0]} - 16'd1; waddr <= 21'd0; st <= LOAD; end
             default: begin
-                cart_we <= 1'b1;
+                cart_we <= 1'b1; tape_we <= st == TAPE;
                 cart_waddr <= waddr;
                 cart_wdata <= rx;
-                waddr <= waddr + 16'd1;
-                if (waddr == cart_last) begin st <= TEXT; cart_present <= 1'b1; end
+                waddr <= waddr + 21'd1;
+                if (st == TAPE) begin if (waddr + 21'd1 == tsize) begin st <= TEXT; tape_size <= tsize; end end
+                else if (waddr[15:0] == cart_last) begin st <= TEXT; cart_present <= 1'b1; end
             end
         endcase else if (idle == SECOND) st <= TEXT;             // commande abandonnée ; la machine repart
 
@@ -123,7 +147,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
         if (rst) begin
             settle <= 7'd0;
             st <= TEXT; ts <= WAIT; cnt <= 3'd0; unlocked <= 1'b0; wp <= 6'd0; rp <= 6'd0; held <= 64'd0; hmods <= 3'd0; joy1 <= 8'd0; joy2 <= 8'd0;
-            halt <= 1'b0; cart_present <= 1'b0; cart_last <= 16'd0; idle <= 25'd0; ch <= 7'd0; waddr <= 16'd0;
+            halt <= 1'b0; cart_present <= 1'b0; cart_last <= 16'd0; idle <= 25'd0; ch <= 7'd0; waddr <= 21'd0; tsize <= 21'd0; tape_size <= 21'd0; fast <= 1'b0; carrier <= 1'b0; cart_we <= 1'b0; tape_we <= 1'b0; {rewind, char_valid, hello} <= 3'd0;
         end
     end
 endmodule
