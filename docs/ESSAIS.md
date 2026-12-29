@@ -15,6 +15,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
 | Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
+| Écriture en mémoire permanente, version 0.6.0 | relue et vérifiée ; la carte redémarre dessus, lecteurs vides ; Invasion envoyée puis relue, 800 secteurs identiques ; image non contrôlée, boîtier débranché |
 | Écriture en mémoire permanente, version 0.5.0 | relue et vérifiée ; la carte redémarre dessus, une cassette chargée puis réenregistrée est identique ; image non contrôlée, boîtier débranché |
 | Écriture en mémoire permanente, version 0.4.0 | relue et vérifiée ; la carte redémarre dessus |
 | Son par HDMI, version 0.4.0 | Invasion s'entend ; note de 437,5 Hz mesurée à 437,49998 Hz, sans coupure pendant une minute, image stable |
