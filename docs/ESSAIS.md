@@ -11,6 +11,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cartouches, version 0.3.0 | terminal.rom (1 Kio) marche, Invasion (28 Kio) se bloque |
 | Contrôle de la SDRAM (`tools/testram.py`), 0.3.0 puis 0.3.1 | bloqué, puis 7 minutes sans erreur affichée |
 | Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
+| Écriture en mémoire permanente, version 0.4.0 | relue et vérifiée ; la carte redémarre dessus |
 | Son par HDMI, version 0.4.0 | Invasion s'entend ; note de 437,5 Hz mesurée à 437,49998 Hz, sans coupure pendant une minute, image stable |
 
 Cause de la panne de 0.3.0 : l'horloge de la SDRAM allait à sa broche par des fils ordinaires, d'où un retard et des lectures fausses. L'outil de synthèse
