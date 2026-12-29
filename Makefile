@@ -102,6 +102,7 @@ build/pnr.json: build/nano20k_squale.json constraints/nano20k.cst
 	$(OSS)/bin/nextpnr-himbaechel --device $(DEVICE) --vopt family=$(FAMILY) --vopt cst=constraints/nano20k.cst --freq 27 \
 	  --json $< --write $@ -q -l build/pnr.log || { tail -30 build/pnr.log; exit 1; }
 	@grep -E 'Max frequency' build/pnr.log | tail -3
+	@! grep 'Failed to route net' build/pnr.log || { echo "horloge par des fils ordinaires : voir docs/ESSAIS.md, 0.3.1"; rm -f $@; exit 1; }
 build/nano20k_squale.fs: build/pnr.json
 	$(OSS)/bin/gowin_pack -d $(FAMILY) -o $@ $<
 prog: build/nano20k_squale.fs

@@ -4,7 +4,7 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.3.0** : la machine démarre, joue des cartouches prises sur une carte micro-SD et accepte un clavier USB, **en simulation**, et le fichier pour le FPGA est produit. **Rien n'a encore été essayé sur une vraie carte.**
+**Version 0.3.1** : la machine démarre et joue des cartouches envoyées par le PC **sur une vraie carte**. La carte micro-SD, le clavier USB et le son n'ont encore été essayés qu'**en simulation**.
 
 | Fait | Absent |
 |---|---|

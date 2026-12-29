@@ -44,7 +44,8 @@ module top_nano20k (
     wire [31:0] dq_o;
     wire        dq_oe;
     assign IO_sdram_dq = dq_oe ? dq_o : 32'hZZZZZZZZ;
-    assign O_sdram_clk = !clk;
+    // horloge inversée, produite dans la broche : par des fils ordinaires, son retard rendait les lectures fausses sur la vraie carte
+    ODDR #(.TXCLK_POL(1'b0), .INIT(1'b0)) sdram_clock (.Q0(O_sdram_clk), .Q1(), .D0(1'b0), .D1(1'b1), .TX(1'b0), .CLK(clk));
     assign O_sdram_cke = 1'b1;
 
     wire [7:0] r, g, b;

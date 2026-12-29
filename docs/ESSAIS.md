@@ -1,8 +1,24 @@
-# Essais, version 0.3.0
+# Essais, version 0.3.1
 
-Tout est en simulation (Verilator). **Aucun essai sur une vraie carte.**
+## Sur une vraie Tang Nano 20K, le 2026-12-29
 
-## Passés
+Image prise par un boîtier de capture HDMI (MS2109).
+
+| Essai | Résultat |
+|---|---|
+| Chargement, image HDMI, moniteur d'origine, `MF100` par le port série | bon ; le boîtier accepte les 624 lignes |
+| Menu à l'écran, sans carte SD | s'affiche, « pas de carte SD » |
+| Cartouches, version 0.3.0 | terminal.rom (1 Kio) marche, Invasion (28 Kio) se bloque |
+| Contrôle de la SDRAM (`tools/testram.py`), 0.3.0 puis 0.3.1 | bloqué, puis 7 minutes sans erreur affichée |
+| Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
+
+Cause de la panne de 0.3.0 : l'horloge de la SDRAM allait à sa broche par des fils ordinaires, d'où un retard et des lectures fausses. L'outil de synthèse
+l'avait signalé (« Failed to route net ») et l'avertissement avait été jugé sans gravité, à tort. La broche produit maintenant l'horloge (ODDR), et `make`
+s'arrête si ce message revient. Le retard lui-même n'a pas été mesuré. Le modèle de SDRAM de la simulation ne tient pas compte des retards.
+
+Pas encore essayés en vrai : son, carte SD présente, clavier USB, boutons, autres écrans, longue durée.
+
+## En simulation (Verilator)
 
 | Essai | Résultat |
 |---|---|
@@ -37,15 +53,14 @@ Avec Technical Demo, ulx3s_squale 0.2.0 avait des écarts en faisant piloter le 
 
 ## Synthèse
 
-yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : 12 201 LUT4 (58 %), 2 848 bascules (18 %), 41 blocs BSRAM sur 46, les deux PLL.
+yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : environ 12 200 LUT4 (58 %), 2 848 bascules (18 %), 41 blocs BSRAM sur 46, les deux PLL.
 Vitesse estimée : 46 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
 
 ## À faire sur la vraie carte
 
-1. `make prog` : les voyants 1 (battement) et 2 (en marche).
-2. Image HDMI : l'écran accepte-t-il 624 lignes ? Couleurs, stabilité.
-3. Invite du moniteur ; `tools/squale.py texte MF100`.
-4. Cartouche Invasion : elle éprouve la SDRAM, le son et la manette.
-5. Carte micro-SD : menu par S2, liste, chargement ; plusieurs marques de cartes ; retrait puis remise.
-6. Prise USB câblée : sixième voyant, frappe, menu par F1 ; plusieurs claviers.
-7. Une heure de marche, puis S1.
+1. Voyants, boutons S1 et S2.
+2. Image HDMI sur un téléviseur et un moniteur : 624 lignes acceptées ?
+3. Son d'Invasion au haut-parleur.
+4. Carte micro-SD : menu par S2, liste, chargement ; plusieurs marques de cartes ; retrait puis remise.
+5. Prise USB câblée : sixième voyant, frappe, menu par F1 ; plusieurs claviers.
+6. Une heure de marche, puis S1.
