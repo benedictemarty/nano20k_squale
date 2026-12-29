@@ -2,3 +2,4 @@
 0.2.0  2026-12-29  Cartouches sur micro-SD (FAT16, FAT32) et menu à l'écran ; essayé en simulation seulement
 0.3.0  2026-12-29  Clavier et manette USB branchés sur la carte ; essayé en simulation seulement
 0.3.1  2026-12-29  Horloge de la SDRAM corrigée ; premier essai sur une vraie carte : image, port série, Invasion
+0.4.0  2026-12-29  Son par HDMI, essayé sur une vraie carte

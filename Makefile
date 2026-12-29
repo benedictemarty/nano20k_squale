@@ -12,9 +12,9 @@ USB      := third_party/usb_hid_host/usb_hid_host.v
 VLT      := third_party/usb_hid_host/verilator.vlt
 CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_board.v cpu6809.v sdram32.v keymap.v uart_rx.v serial_link.v \
             video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
-TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/top_nano20k.v
+TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/hdmi_tx.v rtl/top_nano20k.v
 PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
-         io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c
+         io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c $(notdir $(wildcard $(P)/src/systeme.c))
 PCORE := $(patsubst %.c,build/core/%.o,$(PSRC))
 CFLAGS := -O2 -std=c11 -D_DEFAULT_SOURCE -I$(P)/include
 VERI  := verilator --cc --exe --build -j 0 -O3 -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP
@@ -25,7 +25,7 @@ DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ay test-tmds test-sd test-usb test-outil test-machine demos prog flash clean FORCE
+.PHONY: all tests lint test-cpu test-ay test-tmds test-hdmi test-sd test-usb test-outil test-machine demos prog flash clean FORCE
 all: build/nano20k_squale.fs
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
@@ -44,7 +44,7 @@ build/charset.hex: tests/charset_hex.c $(P)/src/video/ef9365.c $(wildcard $(CHAR
 
 lint: build/charset.hex build/monitor.hex
 	verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP --top-module squale_core $(VLT) $(CORE_RTL)
-	verilator --lint-only -Wall -Wno-UNUSEDSIGNAL rtl/tmds_encoder.v
+	verilator --lint-only -Wall -Wno-UNUSEDSIGNAL --top-module hdmi_tx rtl/hdmi_tx.v rtl/tmds_encoder.v
 
 build/cpu/tb: tests/tb_cpu.cpp rtl/cpu6809.v build/core/cpu/m6809.o
 	@rm -f $@
@@ -55,6 +55,9 @@ build/ay/tb: tests/tb_ay.cpp rtl/ay8910.v build/core/audio/ay8910.o
 build/tmds/tb: tests/tb_tmds.cpp rtl/tmds_encoder.v
 	@rm -f $@
 	$(VERI) --top-module tmds_encoder --Mdir build/tmds -CFLAGS "$(CXXF)" -o tb rtl/tmds_encoder.v $(CURDIR)/tests/tb_tmds.cpp
+build/hdmi/tb: tests/tb_hdmi.cpp rtl/hdmi_tx.v rtl/tmds_encoder.v
+	@rm -f $@
+	$(VERI) --public-flat-rw --top-module hdmi_tx --Mdir build/hdmi -CFLAGS "$(CXXF)" -o tb rtl/hdmi_tx.v rtl/tmds_encoder.v $(CURDIR)/tests/tb_hdmi.cpp
 build/sd/fait: tests/images_sd.py $(wildcard $(P)/cartouches/invasion.rom)
 	@rm -rf build/sd && mkdir -p build/sd
 	python3 tests/images_sd.py build/sd $(wildcard $(P)/cartouches/invasion.rom)
@@ -78,6 +81,8 @@ test-ay: build/ay/tb
 	build/ay/tb
 test-tmds: build/tmds/tb
 	build/tmds/tb
+test-hdmi: build/hdmi/tb
+	build/hdmi/tb
 test-sd: build/tsd/tb build/sd/fait
 	build/tsd/tb build/sd
 test-usb: build/usb/tb
@@ -91,7 +96,7 @@ test-machine: build/machine/tb build/sd/fait
 	USB=1 build/machine/tb 500 mf100
 	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
 	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
-tests: lint test-cpu test-ay test-tmds test-sd test-usb test-outil test-machine
+tests: lint test-cpu test-ay test-tmds test-hdmi test-sd test-usb test-outil test-machine
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done

@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: EUPL-1.2
-// Codage TMDS d'une voie (DVI 1.0).
+// Codage TMDS d'une voie (DVI 1.0), avec les données et les gardes de HDMI.
 `default_nettype none
 module tmds_encoder (
     input  wire       clk,
     input  wire [7:0] d,
     input  wire [1:0] c,                // vsync, hsync sur la voie bleue
     input  wire       de,
+    input  wire [1:0] kind,             // hors image : 0 contrôle, 1 données sur 4 bits, 2 et 3 gardes
+    input  wire [3:0] aux,
     output reg  [9:0] q
 );
+    function [9:0] terc4(input [3:0] v);
+        case (v)
+            4'h0: terc4 = 10'b1010011100;   4'h1: terc4 = 10'b1001100011;   4'h2: terc4 = 10'b1011100100;   4'h3: terc4 = 10'b1011100010;
+            4'h4: terc4 = 10'b0101110001;   4'h5: terc4 = 10'b0100011110;   4'h6: terc4 = 10'b0110001110;   4'h7: terc4 = 10'b0100111100;
+            4'h8: terc4 = 10'b1011001100;   4'h9: terc4 = 10'b0100111001;   4'hA: terc4 = 10'b0110011100;   4'hB: terc4 = 10'b1011000110;
+            4'hC: terc4 = 10'b1010001110;   4'hD: terc4 = 10'b1001110001;   4'hE: terc4 = 10'b0101100011;   default: terc4 = 10'b1011000011;
+        endcase
+    endfunction
     integer i;
     reg [3:0] ones, onesq;
     reg [8:0] m;
@@ -27,7 +37,10 @@ module tmds_encoder (
     always @(posedge clk)
         if (!de) begin
             cnt <= 6'sd0;
-            case (c)
+            if (kind == 2'd1) q <= terc4(aux);
+            else if (kind == 2'd2) q <= 10'b0100110011;
+            else if (kind == 2'd3) q <= 10'b1011001100;
+            else case (c)
                 2'b00: q <= 10'b1101010100;
                 2'b01: q <= 10'b0010101011;
                 2'b10: q <= 10'b0101010100;

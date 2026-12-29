@@ -24,6 +24,9 @@ int main()
         sum += 2 * __builtin_popcount(q) - 10;
         if (abs(sum) > worst) worst = abs(sum);
     }
+    static const int terc[16] = {0x29C, 0x263, 0x2E4, 0x2E2, 0x171, 0x11E, 0x18E, 0x13C, 0x2CC, 0x139, 0x19C, 0x2C6, 0x28E, 0x271, 0x163, 0x2C3};
+    top.de = 0; top.kind = 1;
+    for (int i = 0; i < 16; i++) { top.aux = i; clock_(); bad += top.q != terc[i]; }
     if (worst > 10) bad++;
     printf("TMDS : écart maximal entre les 1 et les 0 : %d, %d erreurs : %s\n", worst, bad, bad ? "ÉCHEC" : "OK");
     return bad != 0;

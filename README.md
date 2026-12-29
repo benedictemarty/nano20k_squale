@@ -4,7 +4,7 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
-**Version 0.3.1** : la machine démarre et joue des cartouches envoyées par le PC **sur une vraie carte**. La carte micro-SD, le clavier USB et le son n'ont encore été essayés qu'**en simulation**.
+**Version 0.4.0** : la machine démarre et joue des cartouches envoyées par le PC **sur une vraie carte**, avec l'image et le son par HDMI. La carte micro-SD, le clavier USB et le haut-parleur n'ont encore été essayés qu'**en simulation**.
 
 | Fait | Absent |
 |---|---|
@@ -12,7 +12,7 @@ Le Squale d'Apollo 7 (1984) sur carte Sipeed Tang Nano 20K (FPGA Gowin GW2AR-18)
 | moniteur d'origine ou SQLMON | disquettes (WD1770) |
 | cartouches jusqu'à 64 Kio sur micro-SD, menu à l'écran | crayon lumineux, imprimante |
 | clavier ou manette USB, sur une prise à ajouter | |
-| image HDMI 576p, son sur la prise haut-parleur | son par HDMI |
+| image HDMI 576p, son par HDMI et sur la prise haut-parleur | |
 
 ## Construire et charger
 
@@ -28,7 +28,9 @@ Le moniteur et les caractères sont inclus dans le fichier `.fs` : ils ne sont p
 
 ## Utiliser
 
-Écran sur la prise HDMI, petit haut-parleur sur le connecteur prévu, câble USB vers le PC. Le bouton S1 relance la machine.
+Écran sur la prise HDMI (image et son), câble USB vers le PC ; un petit haut-parleur sur le connecteur prévu est possible en plus.
+Sans écran libre : `tools/ecran.sh` montre la carte dans une fenêtre du PC, par un boîtier de capture HDMI MS2109.
+ Le bouton S1 relance la machine.
 
 ### Cartouches sur micro-SD
 

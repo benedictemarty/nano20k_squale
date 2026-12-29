@@ -1,4 +1,4 @@
-# Essais, version 0.3.1
+# Essais, version 0.4.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -11,12 +11,13 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cartouches, version 0.3.0 | terminal.rom (1 Kio) marche, Invasion (28 Kio) se bloque |
 | Contrôle de la SDRAM (`tools/testram.py`), 0.3.0 puis 0.3.1 | bloqué, puis 7 minutes sans erreur affichée |
 | Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
+| Son par HDMI, version 0.4.0 | Invasion s'entend ; note de 437,5 Hz mesurée à 437,49998 Hz, sans coupure pendant une minute, image stable |
 
 Cause de la panne de 0.3.0 : l'horloge de la SDRAM allait à sa broche par des fils ordinaires, d'où un retard et des lectures fausses. L'outil de synthèse
 l'avait signalé (« Failed to route net ») et l'avertissement avait été jugé sans gravité, à tort. La broche produit maintenant l'horloge (ODDR), et `make`
 s'arrête si ce message revient. Le retard lui-même n'a pas été mesuré. Le modèle de SDRAM de la simulation ne tient pas compte des retards.
 
-Pas encore essayés en vrai : son, carte SD présente, clavier USB, boutons, autres écrans, longue durée.
+Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, boutons, autres écrans, longue durée.
 
 ## En simulation (Verilator)
 
@@ -26,6 +27,7 @@ Pas encore essayés en vrai : son, carte SD présente, clavier USB, boutons, aut
 | SYNC, CWAI, NMI avant et après LDS | conformes à la fiche ; CWAI n'est pas comparé à Phosquale |
 | Son de l'AY contre Phosquale | 2 100 000 pas, 0 écart |
 | Codage TMDS | tout octet se décode, équilibre tenu |
+| HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |
 | Technical Demo, SBASIC 2.37, VCCC 2025, 600 images | 0 point d'écart |
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
@@ -53,8 +55,8 @@ Avec Technical Demo, ulx3s_squale 0.2.0 avait des écarts en faisant piloter le 
 
 ## Synthèse
 
-yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : environ 12 200 LUT4 (58 %), 2 848 bascules (18 %), 41 blocs BSRAM sur 46, les deux PLL.
-Vitesse estimée : 46 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
+yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : environ 12 200 LUT4 (58 %), 3 255 bascules (20 %), 41 blocs BSRAM sur 46, les deux PLL.
+Vitesse estimée : 44 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
 
 ## À faire sur la vraie carte
 

@@ -93,6 +93,7 @@ static void clock_()
         top.usb_clk = 0; top.eval(); top.usb_clk = 1; top.eval();
     }
     ticks++; since++;
+    if (top.de != (top.x < 720 && top.y < 576)) fail("position donnée à l'émetteur HDMI");
     if (top.de) { if (sy < 624 && sx < 864) shot[sy][sx] = top.r << 16 | top.g << 8 | top.b; sx++; }
     else if (pde) { lastw = sx; sx = 0; sy++; }
     if (pvs && !top.vs) { framelen = since; since = 0; lasth = sy; sy = 0; frames++; }

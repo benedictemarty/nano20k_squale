@@ -20,6 +20,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     input  wire [31:0] sd_dq_i,
     output wire [7:0]  r, g, b,
     output wire        de, hs, vs,
+    output wire [9:0]  x, y,
     output wire signed [15:0] sample,
     output wire        i2s_bck, i2s_ws, i2s_sd,
     output wire        running, cart_present, k7_led, rx_seen
@@ -115,7 +116,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
         .pclk(clk), .px(px), .py(py), .pixel(pixel), .blank(blank), .led(k7_led));
 
     video_out video (.clk(clk), .rst(por), .start(start), .px(px), .py(py), .pixel(pixel), .blank(blank || !run), .box(box), .ink(ink),
-                     .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs));
+                     .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .x(x), .y(y));
 
     reg [1:0] quarter;
     always @(posedge clk) if (por) quarter <= 2'd0; else if (cycle) quarter <= quarter + 2'd1;

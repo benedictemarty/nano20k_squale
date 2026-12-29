@@ -49,6 +49,8 @@ module top_nano20k (
     assign O_sdram_cke = 1'b1;
 
     wire [7:0] r, g, b;
+    wire [9:0] x, y;
+    wire signed [15:0] sample;
     wire       de, hs, vs, running, cart, k7, rx_seen, usb_present;
     squale_core #(.CHARSET("build/charset.hex"), .ROM("build/monitor.hex")) core (
         .clk(clk), .por(por), .button(btn_s1), .rx(uart_rx),
@@ -56,14 +58,12 @@ module top_nano20k (
         .button2(btn_s2), .card_cs_n(sd_cs_n), .card_sck(sd_clk), .card_mosi(sd_cmd), .card_miso(sd_dat0),
         .sd_cs_n(O_sdram_cs_n), .sd_ras_n(O_sdram_ras_n), .sd_cas_n(O_sdram_cas_n), .sd_we_n(O_sdram_wen_n),
         .sd_ba(O_sdram_ba), .sd_a(O_sdram_addr), .sd_dqm(O_sdram_dqm), .sd_dq_o(dq_o), .sd_dq_oe(dq_oe), .sd_dq_i(IO_sdram_dq),
-        .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .sample(), .i2s_bck(i2s_bck), .i2s_ws(i2s_ws), .i2s_sd(i2s_sd),
+        .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .x(x), .y(y), .sample(sample), .i2s_bck(i2s_bck), .i2s_ws(i2s_ws), .i2s_sd(i2s_sd),
         .running(running), .cart_present(cart), .k7_led(k7), .rx_seen(rx_seen));
     assign amp_en = !por;
 
     wire [9:0] qr, qg, qb;
-    tmds_encoder eb (.clk(clk), .d(b), .c({vs, hs}), .de(de), .q(qb));
-    tmds_encoder eg (.clk(clk), .d(g), .c(2'b00),    .de(de), .q(qg));
-    tmds_encoder er (.clk(clk), .d(r), .c(2'b00),    .de(de), .q(qr));
+    hdmi_tx hdmi (.clk(clk), .rst(por), .x(x), .y(y), .r(r), .g(g), .b(b), .de(de), .hs(hs), .vs(vs), .sample(sample), .qr(qr), .qg(qg), .qb(qb));
     serdes s0 (.clk(clk), .fast(fast), .rst(por), .d(qb), .p(tmds_d_p[0]), .n(tmds_d_n[0]));
     serdes s1 (.clk(clk), .fast(fast), .rst(por), .d(qg), .p(tmds_d_p[1]), .n(tmds_d_n[1]));
     serdes s2 (.clk(clk), .fast(fast), .rst(por), .d(qr), .p(tmds_d_p[2]), .n(tmds_d_n[2]));

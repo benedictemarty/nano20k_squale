@@ -10,7 +10,8 @@ module video_out (
     input  wire        blank,
     input  wire        box, ink,        // menu, par-dessus ; même retard que pixel
     output reg  [7:0]  r, g, b,
-    output reg         de, hs, vs
+    output reg         de, hs, vs,
+    output reg  [9:0]  x, y             // position de ce que donnent r, g, b, de, hs et vs
 );
     reg [9:0] h, v;
     assign start = h == 10'd0 && v == 10'd581;
@@ -32,11 +33,13 @@ module video_out (
         if (h == 10'd863) v <= v == 10'd623 ? 10'd0 : v + 10'd1;
         d1 <= {win, act, hsn, vsn};
         d2 <= d1;
+        x <= h < 10'd2 ? h + 10'd862 : h - 10'd2;
+        if (h == 10'd2) y <= v;
         {de, hs, vs} <= d2[2:0];
         r <= over ? {8{ink}} : lit && !pixel[2] ? level : 8'd0;
         g <= over ? {8{ink}} : lit && !pixel[1] ? level : 8'd0;
         b <= over ? (ink ? 8'd255 : 8'd96) : lit && !pixel[0] ? level : 8'd0;
-        if (rst) begin h <= 10'd0; v <= 10'd576; d1 <= 4'b0011; d2 <= 4'b0011; end
+        if (rst) begin h <= 10'd0; v <= 10'd576; d1 <= 4'b0011; d2 <= 4'b0011; x <= 10'd861; y <= 10'd575; end
     end
 endmodule
 `default_nettype wire
