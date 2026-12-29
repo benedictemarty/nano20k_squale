@@ -1,4 +1,4 @@
-# Essais, version 0.8.1
+# Essais, version 0.9.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -56,6 +56,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
 | Invasion choisie dans le menu, par S2, par le port série, puis au clavier USB | 0 point d'écart |
 | Clavier USB simulé au niveau des fils : reconnaissance, 46 touches contre la table de Phosquale, menu, débranchement, manette | conforme |
+| Choix des fichiers du PC par F2, fausse carte et terminal simulé | conforme ; pas encore essayé avec la vraie carte |
 | `MF100` tapé au clavier USB, machine entière | 0 point d'écart |
 
 Les images de cartes viennent de `mkfs.vfat`, sont remplies par `tests/images_sd.py` et contrôlées par `fsck.vfat`. Le modèle de carte SD est écrit

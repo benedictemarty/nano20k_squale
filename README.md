@@ -12,7 +12,7 @@ La machine est écrite en Verilog et comparée, point par point et cycle par cyc
 
 Images prises sur la sortie HDMI d'une vraie carte.
 
-**Version 0.8.1.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
+**Version 0.9.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
 Essayé **en simulation seulement** : carte micro-SD, clavier et manette USB, haut-parleur.
 
 | Fait | Absent |
@@ -97,7 +97,7 @@ Il a la présentation du menu F1 de Phosquale. On l'ouvre par **S2**, par F1 au 
 - **ROM** : passe d'un moniteur à l'autre ; la machine est relancée. Sans le moniteur d'origine à la construction, les deux sont SQLMON.
 - **Cartouche** : liste de la carte micro-SD ; `Retirer` enlève celle en place.
 - **Magnétophone** : Entrée rembobine. **Lecture accélérée** : 16 fois plus vite. **Volume** : de 0 à 100 %, HDMI et haut-parleur.
-- Cassette, disquettes et modem : le menu montre leur état ; ils se commandent depuis le PC.
+- Cassette, disquettes et modem : le menu montre leur état ; ils se commandent [depuis le PC](#depuis-le-pc), dont la carte ne voit pas les fichiers.
 
 La machine continue de tourner derrière. Volume et moniteur reviennent à leur valeur de départ quand on éteint la carte.
 
@@ -109,12 +109,16 @@ La machine continue de tourner derrière. Volume et moniteur reviennent à leur 
 | `retirer` | retire la cartouche et relance |
 | `relance` | relance |
 | `texte 'MF100'` | tape un texte ; `\r` pour la touche Ret |
-| `clavier` | clavier et manette 1 : flèches, Tab pour le tir ; F1 menu ; F7 rembobine ; Ctrl-] quitte |
+| `clavier` | clavier et manette 1 : flèches, Tab pour le tir ; F1 menu ; **F2 fichiers du PC** ; F7 rembobine ; Ctrl-] quitte |
 | `cassette BANDE.wav`, `rembobiner` | voir [Cassettes](#cassettes) |
 | `disquette`, `sauver`, `ejecter` | voir [Disquettes](#disquettes) |
 
 Port par défaut `/dev/ttyUSB1`, sinon `--port` avant la commande. Ce qui est envoyé est perdu à l'extinction.
 Un terminal ne signale pas le relâchement des touches : les flèches sont tenues 0,6 s, ce qui est peu commode pour jouer.
+
+**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale` (ou de `--dossier DOSSIER`, à répéter au besoin).
+Taper un numéro ou le chemin d'un fichier, puis Entrée : la carte le reçoit et démarre dessus. Pour une disquette ou une cassette, la cartouche en place est retirée.
+S1 et S2 sauvent la disquette du lecteur 1 ou 2 dans le dossier courant. Si le Squale a écrit sur la disquette à remplacer, l'outil demande d'abord quoi en faire.
 
 ### Cassettes
 

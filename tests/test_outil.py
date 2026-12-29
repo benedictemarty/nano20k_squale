@@ -109,6 +109,7 @@ class FausseCarte:
 
     def __init__(self, faute=0):
         self.m, self.rendu, self.recu = bytearray(b"\xa5" * (1 << 21)), bytearray(), bytearray()
+        self.ordres = []
         self.presentes, self.modifiees, self.protegees, self.baudrate, self.rapide, self.faute = 0, 0, 0, 115200, False, faute
 
     def reset_input_buffer(self):
@@ -128,6 +129,13 @@ class FausseCarte:
         while len(self.recu) > 1:
             r, c = self.recu, chr(self.recu[1])
             assert r[0] == 1
+            if c in "ESC":                          # relance, vitesse de la bande, cartouche : gardées, sans effet ici
+                n = {"E": 2, "S": 3}.get(c) or 4 + (int.from_bytes(r[2:4], "little") or 65536)
+                if len(r) < n:
+                    return
+                self.ordres.append(bytes(r[:n]))
+                del self.recu[:n]
+                continue
             n = {"I": 2, "R": 2, "U": 3, "N": 3, "Z": 3, "F": 7, "G": 7}[c]
             if len(r) < n:
                 return
@@ -210,6 +218,98 @@ class Disquette(unittest.TestCase):
         s = squale.Disquettes()
         s.message("M", 0b1110, 0)
         self.assertEqual(len(s.rappel()), 1)
+
+
+class Fichiers(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        for nom, taille in (("cartouches/b.rom", 9), ("cartouches/A.BIN", 7), ("roms/sqmon_2r1.bin", 8192), ("roms/charset_x.rom", 480),
+                            ("roms/gros.rom", 65537), ("cartouches/vide.rom", 0), ("disquettes/d.imd", 5), ("cassettes/k.wav", 5), ("cassettes/note.txt", 5)):
+            chemin = os.path.join(self.d.name, nom)
+            os.makedirs(os.path.dirname(chemin), exist_ok=True)
+            with open(chemin, "wb") as f:
+                f.write(b"x" * taille)
+
+    def choisit(self, carte, *reponses):
+        suite = list(reponses)
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            r = squale.choisit(carte, [self.d.name], lambda _: suite.pop(0))
+        self.assertEqual(suite, [])
+        return r, s.getvalue()
+
+    def test_liste(self):
+        noms = [(g, os.path.basename(c)) for g, c in squale.trouve([self.d.name, self.d.name, "/absent"])]
+        self.assertEqual(noms, [("Cartouches", "A.BIN"), ("Cartouches", "b.rom"), ("Cassettes", "k.wav"), ("Disquettes", "d.imd")])
+
+    def test_cartouche(self):
+        c = FausseCarte()
+        self.assertIn("b.rom", self.choisit(c, "2")[0])
+        self.assertIn("A.BIN", self.choisit(c, "'%s/cartouches/A.BIN' " % self.d.name)[0])
+        self.choisit(c, "R")
+        self.assertEqual(c.ordres, [b"\x01C\x09\x00" + b"x" * 9, b"\x01C\x07\x00" + b"x" * 7, b"\x01E"])
+        for faux in ("", "0", "5", "absent.rom", self.d.name + "/cassettes/note.txt", self.d.name + "/roms/charset_x.rom"):
+            self.choisit(c, faux)
+        self.assertEqual(len(c.ordres), 3)
+        self.assertIn("Échec", self.choisit(c, "4")[0])          # image illisible : dit, sans rien envoyer
+        self.assertEqual(c.presentes, 0)
+
+    def test_disquette(self):
+        if not os.path.exists(squale.DISQUETTE):
+            self.skipTest("build/disquette absent")
+        cases = Disquette().cases()
+        brut = os.path.join(self.d.name, "brut")
+        with open(brut, "wb") as f:
+            f.write(cases)
+        os.remove(self.d.name + "/disquettes/d.imd")
+        squale.outil_disquette("ecrire", brut, self.d.name + "/disquettes/d.imd")
+        c = FausseCarte()
+        self.assertIn("Disquette 1", self.choisit(c, "4", "")[0])
+        self.assertEqual((c.presentes, c.ordres), (1, [b"\x01E"]))
+        self.assertIn("Disquette 2", self.choisit(c, "4", "2")[0])
+        self.assertEqual((c.presentes, len(c.ordres)), (3, 1))
+        self.assertEqual(self.choisit(c, "4", "x")[0], "Annulé")
+        c.modifiees = 1
+        self.assertEqual(self.choisit(c, "4", "1", "")[0], "Annulé")
+        self.assertEqual(c.modifiees, 1)
+        ici = os.getcwd()
+        os.chdir(self.d.name)
+        try:
+            self.assertIn("Disquette 1", self.choisit(c, "4", "1", "s")[0])
+            self.assertEqual(len([n for n in os.listdir(".") if n.startswith("squale-")]), 1)
+        finally:
+            os.chdir(ici)
+        c.modifiees = 1
+        self.assertIn("Disquette 1", self.choisit(c, "4", "1", "J")[0])
+        self.assertEqual(c.modifiees, 0)
+
+    def test_f2(self):
+        """Dans un vrai terminal : F2, un numéro, puis de nouveau la frappe."""
+        import threading
+        maitre, esclave = os.openpty()
+        tube, bout = os.pipe()
+        self.addCleanup(lambda: [os.close(x) for x in (maitre, tube, bout)])
+        c = FausseCarte()
+        ecrits = []
+        c.fileno, c.in_waiting, c.write = lambda: tube, 0, ecrits.append
+        avant, sys.stdin = sys.stdin, os.fdopen(esclave)
+
+        def frappe():
+            for t in (b"a", b"\x1bOQ", b"2\n", b"b", b"\x1b[12~", b"\n", b"c", b"\x1d"):
+                time.sleep(0.15)
+                os.write(maitre, t)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as s:
+                f = threading.Thread(target=frappe)
+                f.start()
+                squale.clavier(c, (), [self.d.name])
+                f.join()
+        finally:
+            sys.stdin.close()
+            sys.stdin = avant
+        self.assertIn("Cartouche : b.rom", s.getvalue())
+        utiles = [e for e in ecrits if e[:2] not in (b"\x01J", b"\x01I")]
+        self.assertEqual(utiles, [b"a", b"\x01C\x09\x00" + b"x" * 9, b"b", b"c"])
 
 
 unittest.main()

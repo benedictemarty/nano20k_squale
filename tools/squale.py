@@ -6,7 +6,8 @@
   squale.py retirer             retire la cartouche et relance
   squale.py relance             relance
   squale.py texte "MF100"       tape un texte ; \r pour la touche Ret
-  squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; F1 menu, F7 rembobine ; Ctrl-] pour quitter
+  squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; F1 menu, F2 fichiers du PC, F7 rembobine ; Ctrl-] pour quitter
+      --dossier DOSSIER         où F2 cherche les fichiers (par défaut, Phosquale à côté de ce projet) ; peut être répété
       --modem HOTE:PORT         appelle cette adresse quand un programme du Squale prend la ligne ; rien n'est chiffré
       --enregistre SORTIE.wav   garde ce que le Squale écrit sur cassette
   squale.py cassette BANDE.wav  donne une cassette ; taper ensuite C ou E dans le moniteur. --rapide : 16 fois plus vite
@@ -30,12 +31,15 @@ import wave
 
 DROITE, GAUCHE, BAS, HAUT, TIR = 1, 2, 4, 8, 0x80
 F1 = (b"\x1bOP", b"\x1b[11~", b"\x1b[[A")
+F2 = (b"\x1bOQ", b"\x1b[12~", b"\x1b[[B")
 MENU = b"\x01M"
 F7 = b"\x1b[18~"
 ICI = os.path.dirname(os.path.abspath(__file__))
 DISQUETTE = os.path.join(ICI, "..", "build", "disquette")
 CASE, CASES, PLACE = 6144, 168, 264       # voir rtl/wd1770.v
 BANDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "bande")
+PHOSQUALE = os.path.join(ICI, "..", "..", "Phosquale")
+GENRES = {".rom": "Cartouches", ".bin": "Cartouches", ".wav": "Cassettes", ".imd": "Disquettes", ".dsk": "Disquettes"}
 FLECHES = {b"A": HAUT, b"B": BAS, b"C": DROITE, b"D": GAUCHE}
 TENUE = 0.6         # un terminal ne dit pas quand une touche est relâchée
 
@@ -418,12 +422,128 @@ def lire_frappe(octets):
     return texte, bits, False
 
 
-def clavier(port, appareils=()):
+def genre(chemin):
+    """Cartouches, Cassettes, Disquettes, ou None : autre chose, moniteur ou jeu de caractères."""
+    nom, fin = os.path.splitext(os.path.basename(chemin).lower())
+    sorte = GENRES.get(fin)
+    if sorte == "Cartouches" and (nom.startswith(("sqmon", "sqlmon", "moniteur", "charset")) or not 1 <= os.path.getsize(chemin) <= 65536):
+        return None
+    return sorte
+
+
+def trouve(dossiers):
+    """Fichiers à proposer, (genre, chemin) : ceux de chaque dossier et de ses sous-dossiers habituels."""
+    vus = {}
+    for d in dossiers:
+        for sous in ("", "cartouches", "cassettes", "disquettes", "roms", os.path.join("build", "exemples")):
+            ici = os.path.join(d, sous) if sous else d
+            for nom in sorted(os.listdir(ici), key=str.lower) if os.path.isdir(ici) else ():
+                chemin = os.path.join(ici, nom)
+                if os.path.isfile(chemin) and genre(chemin):
+                    vus.setdefault(os.path.realpath(chemin), (genre(chemin), chemin))
+    ordre = list(dict.fromkeys(GENRES.values()))
+    return sorted(vus.values(), key=lambda f: ordre.index(f[0]))
+
+
+def option(action, valeur=None, lecteur=0, jette=False):
+    return argparse.Namespace(action=action, valeur=valeur, lecteur=lecteur, protege=False, demarre=False, jette=jette)
+
+
+def sauve(port, lecteur):
+    chemin = os.path.abspath(time.strftime("squale-%Y%m%d-%H%M%S.imd"))
+    if os.path.exists(chemin):
+        raise ValueError(chemin + " existe déjà")
+    disquette(port, option("sauver", chemin, lecteur), b"")
+
+
+def met_disquette(port, chemin, demande):
+    cases = lire_disquette(chemin)
+    r = demande("Entrée : dans le lecteur 1, et démarrer dessus ; 1 ou 2 : dans ce lecteur, sans relancer ; autre : annuler > ").strip()
+    if r not in ("", "1", "2"):
+        return "Annulé"
+    lecteur, jette = int(r == "2"), False
+    if Carte(port).modifiees >> lecteur & 1:
+        s = demande("Le Squale a écrit sur la disquette en place. S : la sauver d'abord ; J : perdre ses changements ; autre : annuler > ").strip().lower()
+        if s == "s":
+            sauve(port, lecteur)
+        elif s != "j":
+            return "Annulé"
+        jette = s == "j"
+    print("Envoi, une dizaine de secondes...", flush=True)
+    disquette(port, option("disquette", lecteur=lecteur, jette=jette), cases)
+    if r == "":
+        port.write(b"\x01E")                     # sans cartouche, sinon c'est elle qui démarre
+    return "Disquette %d : %s" % (lecteur + 1, os.path.basename(chemin))
+
+
+def met_cassette(port, chemin, demande):
+    trame = trame_bande(lire_wav(chemin))
+    r = demande("Entrée : relancer et charger le programme ; M : seulement mettre la bande ; autre : annuler > ").strip().lower()
+    if r not in ("", "m"):
+        return "Annulé"
+    port.write(b"\x01S\x01" + trame)
+    port.flush()
+    if r == "":
+        port.write(b"\x01E")
+        port.flush()
+        time.sleep(3)                           # le temps que le moniteur soit prêt
+        port.write(b"e")
+        return "Cassette : %s, chargement" % os.path.basename(chemin)
+    return "Cassette : %s ; E dans le moniteur la charge" % os.path.basename(chemin)
+
+
+def choisit(port, dossiers, demande=input):
+    """Liste des fichiers du PC ; envoie celui qui est choisi. Rend ce qui a été fait."""
+    liste, avant = trouve(dossiers), None
+    for i, (sorte, chemin) in enumerate(liste, 1):
+        if sorte != avant:
+            print("\n%s" % sorte)
+            avant = sorte
+        print("  %2d  %s" % (i, os.path.basename(chemin)))
+    if not liste:
+        print("\nAucun fichier dans " + ", ".join(os.path.normpath(d) for d in dossiers))
+    print("\n   R  retirer la cartouche     S1, S2  sauver la disquette 1 ou 2")
+    try:
+        r = demande("Numéro, ou chemin d'un fichier ; Entrée seule : annuler > ").strip()
+        if not r:
+            return "Annulé"
+        if r.lower() == "r":
+            port.write(b"\x01E")
+            return "Cartouche retirée"
+        if r.lower() in ("s1", "s2"):
+            sauve(port, int(r[1]) - 1)
+            return ""
+        if r.isdigit():
+            if not 1 <= int(r) <= len(liste):
+                return "Pas de numéro " + r
+            sorte, chemin = liste[int(r) - 1]
+        else:
+            chemin = os.path.expanduser(r.strip("'\""))
+            if not os.path.isfile(chemin):
+                return chemin + " : fichier absent"
+            sorte = genre(chemin)
+        if sorte == "Disquettes":
+            return met_disquette(port, chemin, demande)
+        if sorte == "Cassettes":
+            return met_cassette(port, chemin, demande)
+        if sorte == "Cartouches":
+            with open(chemin, "rb") as f:
+                port.write(trame_cartouche(f.read()))
+            port.flush()
+            return "Cartouche : " + os.path.basename(chemin)
+        return chemin + " : ni cartouche (.rom, .bin), ni cassette (.wav), ni disquette (.imd, .dsk)"
+    except (KeyboardInterrupt, EOFError):
+        return "\nAnnulé"
+    except (OSError, ValueError) as e:
+        return "Échec : %s" % e
+
+
+def clavier(port, appareils=(), dossiers=(PHOSQUALE,)):
     import termios
     import tty
     fd = sys.stdin.fileno()
     avant = termios.tcgetattr(fd)
-    print("Ctrl-] pour quitter ; flèches et Tab : manette 1 ; F1 : menu, Ret choisit, Échap ferme", flush=True)
+    print("Ctrl-] pour quitter ; flèches et Tab : manette 1 ; F1 : menu, Ret choisit, Échap ferme ; F2 : fichiers du PC", flush=True)
     bits, fin, tampon = 0, 0.0, bytearray()
     port.reset_input_buffer()
     port.write(b"\x01I")                         # état de la ligne et de la cassette
@@ -440,7 +560,24 @@ def clavier(port, appareils=()):
                 if d:
                     print(d + "\r", flush=True)
             if fd in prets:
-                texte, neufs, quitter = lire_frappe(os.read(fd, 64))
+                frappe = os.read(fd, 64)
+                f2 = next((s for s in F2 if s in frappe), None)
+                if f2:
+                    if any(getattr(a, "prise", None) or getattr(a, "ouvert", False) for a in appareils):
+                        print("Fichiers : attendre la fin de l'appel ou de l'enregistrement\r", flush=True)
+                        continue
+                    port.write(trame_manettes(0))
+                    bits = 0
+                    termios.tcsetattr(fd, termios.TCSAFLUSH, avant)
+                    try:
+                        print(choisit(port, dossiers), flush=True)
+                    finally:
+                        tty.setraw(fd)
+                    tampon.clear()
+                    port.reset_input_buffer()
+                    port.write(b"\x01I")
+                    continue
+                texte, neufs, quitter = lire_frappe(frappe)
                 if quitter:
                     break
                 if texte:
@@ -467,6 +604,7 @@ def main():
     for nom in ("--protege", "--demarre", "--remplace", "--jette"):
         a.add_argument(nom, action="store_true")
     a.add_argument("--rapide", action="store_true")
+    a.add_argument("--dossier", action="append", metavar="DOSSIER")
     a.add_argument("--modem", metavar="HOTE:PORT")
     a.add_argument("--enregistre", metavar="SORTIE.wav")
     a.add_argument("valeur", nargs="?")
@@ -493,7 +631,7 @@ def main():
         with serial.Serial(o.port, 115200) as port:
             if o.action == "clavier":
                 suivi = Disquettes()
-                clavier(port, [suivi] + ([Modem(cible, port.write)] if cible else []) + ([Enregistreur(o.enregistre)] if o.enregistre else []))
+                clavier(port, [suivi] + ([Modem(cible, port.write)] if cible else []) + ([Enregistreur(o.enregistre)] if o.enregistre else []), o.dossier or [PHOSQUALE])
                 for ligne in suivi.rappel():
                     print(ligne)
             elif o.action in ("disquette", "ejecter", "sauver"):
