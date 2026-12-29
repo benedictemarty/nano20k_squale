@@ -60,6 +60,7 @@ Dans l'essai de la machine, tout passe par le port série simulé, à une vitess
 l'ordre des commandes et la fréquence du rafraîchissement.
 
 Le clavier USB simulé contrôle les CRC, le bourrage et les adresses de l'hôte. Il ne dit rien des signaux électriques ni des claviers réels.
+Toute la suite passe aussi dans un clone neuf, avec le Phosquale public, donc SQLMON et les caractères de remplacement.
 Pour Invasion, l'instant de l'appui compte : la comparaison envoie les mêmes touches aux mêmes images des deux côtés.
 
 ## Écart restant

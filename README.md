@@ -169,7 +169,7 @@ Le Squale démarre verrouillé en majuscules : appuyer une fois sur Shift avant 
 ## Essais
 
 ```sh
-make tests                                       # tout ; 40 minutes environ, surtout la machine entière
+make tests                                       # tout ; 40 minutes à une heure, surtout la machine entière
 make lint test-cpu test-ay test-menu test-usb    # une partie seulement ; liste des cibles dans le Makefile
 make demos DEMOS="demo.rom" FRAMES=600 KEYS=1    # écart avec Phosquale sur un programme animé, image dans build/
 ```

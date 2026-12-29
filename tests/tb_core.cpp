@@ -306,7 +306,7 @@ int main(int argc, char **argv)
         if (f == 95 && !usb) for (const char *p = argv[2]; *p; p++) send(*p);
         if (f == 100 && *argv[2] && !usb) squale_type(ref.get(), argv[2]);
         if (usb && *argv[2]) {                              // mêmes touches aux mêmes images des deux côtés
-            static const int late = getenv("DECALAGE") ? atoi(getenv("DECALAGE")) : 0;
+            static const int late = getenv("DECALAGE") ? atoi(getenv("DECALAGE")) : -1;     // la carte en est à l'image f - 1 quand la touche part
             size_t n = strlen(argv[2]);
             auto at = [&](int g, bool &shift) -> char {     // Shift d'abord : le Squale démarre verrouillé ; puis une touche toutes les 8 images
                 shift = g >= 80 && g < 85;
