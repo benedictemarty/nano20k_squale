@@ -7,7 +7,7 @@ P := $(abspath $(PHOSQUALE))
 MONITEUR ?= $(if $(wildcard $(P)/roms/sqmon_2r1.bin),origine,libre)
 MONITOR_ROM ?= $(P)/$(if $(filter libre,$(MONITEUR)),rom/moniteur.bin,roms/sqmon_2r1.bin)
 # second moniteur, à choisir dans le menu ; à défaut, le même
-OTHER_ROM ?= $(or $(wildcard $(P)/$(if $(filter libre,$(MONITEUR)),roms/sqmon_2r1.bin,rom/moniteur.bin)),$(MONITOR_ROM))
+OTHER_ROM ?= $(if $(filter libre,$(MONITEUR)),$(or $(wildcard $(P)/roms/sqmon_2r1.bin),$(MONITOR_ROM)),$(P)/rom/moniteur.bin)
 nom = $(if $(findstring sqmon_2r1,$(1)),SQMON V2R1,$(or $(shell grep -ohm1 'SQLMON [0-9.]*[0-9]' $(P)/src/config.c),SQLMON))
 CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
 
@@ -37,6 +37,9 @@ all: build/nano20k_squale.fs build/bande build/disquette
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
+# le moniteur libre n'est pas dans le dépôt de Phosquale : assemblé s'il manque
+$(P)/rom/moniteur.bin:
+	$(MAKE) -C $(P) rom/moniteur.bin
 build/moniteur.choix: FORCE
 	@mkdir -p build
 	@echo '$(MONITOR_ROM) $(OTHER_ROM)' | cmp -s - $@ || echo '$(MONITOR_ROM) $(OTHER_ROM)' > $@

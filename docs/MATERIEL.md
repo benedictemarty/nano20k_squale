@@ -5,14 +5,14 @@
 | Contenu | Taille | Place |
 |---|---|---|
 | Mémoire d'image, 4 plans, double port | 32 Kio | 32 blocs BSRAM (16 suffiraient ; les outils les doublent) |
-| Moniteur, caractères (deux fois), noms du menu | 8 Kio, 2 x 480 octets, 1 Kio | 8 blocs avec le reste |
-| Programme de l'hôte USB | 536 x 4 bits | 1 bloc BSRAM |
+| Deux moniteurs | 2 x 8 Kio | 8 blocs BSRAM |
+| Caractères de l'EF9365, police et textes du menu, noms des cartouches, programme de l'hôte USB | moins de 6 Kio | 6 blocs BSRAM |
 | Bande de cassette | 2 Mio | SDRAM, banc 2 |
 | Disquettes | 2 x 1 Mio | SDRAM, banc 3 |
 | Mémoire vive | 60 Kio | SDRAM, banc 0 |
 | Cartouche | 64 Kio | SDRAM, banc 1 |
 
-Les 46 blocs du GW2AR-18 ne suffisent pas pour tout : d'où la SDRAM ([ADR 0002](adr/0002-memoire.md)).
+Les 46 blocs du GW2AR-18 sont tous pris et ne suffiraient pas pour le reste : d'où la SDRAM ([ADR 0002](adr/0002-memoire.md)).
 
 ## Horloges
 

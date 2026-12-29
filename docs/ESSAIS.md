@@ -1,4 +1,4 @@
-# Essais, version 0.7.0
+# Essais, version 0.7.1
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -71,14 +71,13 @@ Avec Technical Demo, ulx3s_squale 0.2.0 avait des écarts en faisant piloter le 
 
 ## Synthèse
 
-yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite : environ 12 200 LUT4 (58 %), 3 255 bascules (20 %), 41 blocs BSRAM sur 46, les deux PLL.
-Vitesse estimée : 44 MHz au moins pour 27 MHz demandés. Le fichier produit n'a pas été simulé après synthèse.
+yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite, version 0.7.0 : 16 580 LUT4 (79 %), 4 686 bascules (30 %), 46 blocs BSRAM sur 46, les deux PLL.
+Vitesse estimée : 55 MHz pour 27 demandés. Le fichier produit n'a pas été simulé après synthèse.
 
 ## À faire sur la vraie carte
 
-1. Voyants, boutons S1 et S2.
-2. Image HDMI sur un téléviseur et un moniteur : 624 lignes acceptées ?
-3. Son d'Invasion au haut-parleur.
-4. Carte micro-SD : menu par S2, liste, chargement ; plusieurs marques de cartes ; retrait puis remise.
-5. Prise USB câblée : sixième voyant, frappe, menu par F1 ; plusieurs claviers.
-6. Une heure de marche, puis S1.
+1. Un téléviseur et un moniteur : 624 lignes acceptées ?
+2. Son d'Invasion au haut-parleur.
+3. Carte micro-SD : liste, chargement ; plusieurs marques de cartes ; retrait puis remise.
+4. Prise USB câblée : sixième voyant, frappe, menu par F1 ; plusieurs claviers.
+5. Une heure de marche, puis S1.
