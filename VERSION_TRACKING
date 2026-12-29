@@ -7,3 +7,4 @@
 0.6.0  2026-12-29  disquettes en lecture, écriture et formatage, deux lecteurs ; essayé sur une vraie carte
 0.7.0  2026-12-29  Menu avec la présentation de Phosquale : moniteur au choix, volume, état de la cassette, des disquettes et du modem
 0.7.1  2026-12-29  Documentation complète, construction avec le Phosquale public
+0.8.0  2026-12-29  EF9365 aligné sur Phosquale 0.33.0, SQLMON 2026.8, seconde copie des lignes fidèle

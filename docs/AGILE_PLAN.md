@@ -12,6 +12,7 @@
 | E8 | Disquettes (WD1770) | fait, essayé sur la vraie carte (0.6.0) |
 | E9 | Son par HDMI | fait, essayé sur la vraie carte (0.4.0) |
 | E10 | Menu avec la présentation de Phosquale : moniteur, volume, états | fait, essayé sur la vraie carte par le port série (0.7.0) |
+| E11 | Suivre Phosquale 0.33.0 : EF9365 point par point, SQLMON 2026.8 | fait en simulation (0.8.0) |
 
 Fini veut dire : essais automatiques passés, écran comparé à Phosquale, écarts notés, version enregistrée.
 À partir de E4, rien n'est dit « fait » sans essai sur la vraie carte.

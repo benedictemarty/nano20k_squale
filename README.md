@@ -12,7 +12,7 @@ La machine est écrite en Verilog et comparée, point par point et cycle par cyc
 
 Images prises sur la sortie HDMI d'une vraie carte.
 
-**Version 0.7.1.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
+**Version 0.8.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
 Essayé **en simulation seulement** : carte micro-SD, clavier et manette USB, haut-parleur.
 
 | Fait | Absent |
@@ -48,7 +48,7 @@ Phosquale doit être à côté, dans `../Phosquale` (sinon `make PHOSQUALE=dossi
 ```sh
 git clone https://github.com/benedictemarty/Phosquale.git
 git clone https://github.com/benedictemarty/nano20k_squale.git
-make -C Phosquale rom/moniteur.bin cartouches/invasion.rom cartouches/terminal.rom cassettes/invasion.wav disquettes/invasion.imd
+make -C Phosquale rom/moniteur.bin cartouches/invasion.rom cartouches/terminal.rom cassettes/invasion.wav disquettes/invasion.imd exemples
 cd nano20k_squale
 make                      # build/nano20k_squale.fs, en 6 minutes environ
 ```
@@ -72,6 +72,8 @@ L'écran affiche le moniteur du Squale. Puis, pour un premier jeu :
 python3 tools/squale.py cartouche ../Phosquale/cartouches/invasion.rom
 python3 tools/squale.py clavier           # 1 pour jouer, flèches, Tab pour tirer, Ctrl-] pour quitter
 ```
+
+`build/exemples/vitrine.rom` et `flotte.rom`, dans Phosquale, montrent des sprites et des tracés rapides.
 
 ## Utiliser
 
@@ -169,7 +171,7 @@ Le Squale démarre verrouillé en majuscules : appuyer une fois sur Shift avant 
 ## Essais
 
 ```sh
-make tests                                       # tout ; 40 minutes à une heure, surtout la machine entière
+make tests                                       # tout ; environ une heure, surtout la machine entière
 make lint test-cpu test-ay test-menu test-usb    # une partie seulement ; liste des cibles dans le Makefile
 make demos DEMOS="demo.rom" FRAMES=600 KEYS=1    # écart avec Phosquale sur un programme animé, image dans build/
 ```

@@ -86,15 +86,20 @@ module ef9365 #(parameter CHARSET = "build/charset.hex") (
     endcase
 
     // ---- caractères : 6P x 8Q périodes, pavé 4 x 4 : 4P x 4Q (p. 18) ----
+    // Par colonnes, l'une en montant, la suivante en descendant : supposé, comme Phosquale 0.30, d'après la fin du tracé sur les dessins de la notice.
+    reg  [11:0] bx, by;                                          // point de départ ; X et Y suivent le tracé
+    reg  [7:0] size;                                             // CSIZE au départ
     wire       block4 = cmd == 8'h0B;
     wire       block  = cmd[7:4] == 4'd0;
     reg  [3:0] ci, cj;                                           // position dans un point agrandi
     reg  [2:0] col, row;                                         // row compte depuis le bas
     reg  [6:0] along, up;                                        // position dans le caractère agrandi, 95 et 127 au plus
-    wire       ci_end = ci == csize[7:4] - 4'd1;                 // 0 vaut 16
-    wire       cj_end = cj == csize[3:0] - 4'd1;
+    wire       ci_end = ci == size[7:4] - 4'd1;                 // 0 vaut 16
+    wire       cj_end = cj == size[3:0] - 4'd1;
     wire       col_end = col == (block4 ? 3'd3 : 3'd5);
     wire       row_end = row == (block4 ? 3'd3 : 3'd7);
+    wire       down = along[0];
+    wire       turn = down ? row == 3'd0 && cj == 4'd0 : row_end && cj_end;       // bout de la colonne
     wire [6:0] code = cmd[6:0] - 7'd32;
     wire [5:0] spot = {1'b0, ~row, 2'b00} + {3'd0, ~row} + {3'd0, col};   // (7 - row) * 5 + col
     wire [11:0] glyph = {code, 5'd0} + {2'd0, code, 3'd0} + {6'd0, spot};
@@ -103,8 +108,8 @@ module ef9365 #(parameter CHARSET = "build/charset.hex") (
     initial $readmemh(CHARSET, rom);
     always @(posedge clk) rombit <= rom[glyph];
     wire [11:0] shift = {5'd0, along} + (ctrl2[2] ? {5'd0, up} : 12'd0);
-    wire [11:0] cx = ctrl2[3] ? x - {5'd0, up} : x + shift;
-    wire [11:0] cy = ctrl2[3] ? y + shift : y + {5'd0, up};
+    wire [11:0] cx = ctrl2[3] ? bx - {5'd0, up} : bx + shift;
+    wire [11:0] cy = ctrl2[3] ? by + shift : by + {5'd0, up};
     wire       cdot = col != 3'd5 && (block || rombit);
 
     // ---- accès à la mémoire ----
@@ -179,12 +184,12 @@ module ef9365 #(parameter CHARSET = "build/charset.hex") (
                     8'h01: ctrl1[1] <= 1'b0;
                     8'h02: ctrl1[0] <= 1'b1;
                     8'h03: ctrl1[0] <= 1'b0;
-                    8'h04, 8'h0C: state <= WAITF;
+                    8'h04, 8'h0C: state <= vb_fall ? SCAN : WAITF;
                     8'h05: begin x <= 12'd0; y <= 12'd0; end
-                    8'h06: begin x <= 12'd0; y <= 12'd0; state <= WAITF; end
+                    8'h06: begin x <= 12'd0; y <= 12'd0; state <= vb_fall ? SCAN : WAITF; end
                     8'h07: begin
                         x <= 12'd0; y <= 12'd0; ctrl1 <= 7'd0; ctrl2 <= 4'd0; deltax <= 8'd0; deltay <= 8'd0; csize <= 8'h11;
-                        state <= WAITF;
+                        state <= vb_fall ? SCAN : WAITF;
                     end
                     8'h08, 8'h09: begin lp_wait <= 1'b1; lp_run <= 1'b0; lp_white <= !cmd[0]; end
                     8'h0D: x <= 12'd0;
@@ -200,6 +205,7 @@ module ef9365 #(parameter CHARSET = "build/charset.hex") (
                     ay <= special ? (odd || !xonly ? vm : 8'd0) : (odd || !xonly ? vy : 8'd0);
                     {ci, cj, col, row, along, up} <= 28'd0;
                     pat <= 4'd0;
+                    {bx, by, size} <= {x, y, csize};
                 end else begin
                     err   <= inc_minor - $signed({2'b00, major});
                     left  <= major;
@@ -217,20 +223,25 @@ module ef9365 #(parameter CHARSET = "build/charset.hex") (
                 end
             end
             CHR: if (avail) begin
-                ci <= ci_end ? 4'd0 : ci + 4'd1;
-                along <= along + 7'd1;
-                if (ci_end) col <= col + 3'd1;
-                if (ci_end && col_end) begin
-                    col <= 3'd0;
-                    along <= 7'd0;
+                x <= cx;
+                y <= cy;
+                if (turn) begin
+                    ci <= ci_end ? 4'd0 : ci + 4'd1;
+                    along <= along + 7'd1;
+                    if (ci_end) col <= col + 3'd1;
+                    if (ci_end && col_end) begin
+                        x <= ctrl2[3] ? bx : bx + {5'd0, along} + 12'd1;
+                        y <= ctrl2[3] ? by + {5'd0, along} + 12'd1 : by;
+                        state <= IDLE;
+                    end
+                end else if (down) begin
+                    up <= up - 7'd1;
+                    cj <= cj == 4'd0 ? size[3:0] - 4'd1 : cj - 4'd1;
+                    if (cj == 4'd0) row <= row - 3'd1;
+                end else begin
                     up <= up + 7'd1;
                     cj <= cj_end ? 4'd0 : cj + 4'd1;
                     if (cj_end) row <= row + 3'd1;
-                    if (cj_end && row_end) begin
-                        if (ctrl2[3]) y <= y + {5'd0, along} + 12'd1;
-                        else          x <= x + {5'd0, along} + 12'd1;
-                        state <= IDLE;
-                    end
                 end
             end
             WAITF: if (vb_fall) state <= SCAN;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Balayage 720 x 576 à 27 MHz, en 864 x 624 au lieu de 625 : une image dure 539 136 clk, exactement 312 lignes de 64 µs du Squale.
 // Les deux balayages, partis ensemble, restent calés ; l'image de 256 x 256 est doublée et centrée.
+// La seconde copie d'une ligne répète la première : relue en mémoire, elle montrerait un tracé plus avancé.
 `default_nettype none
 module video_out (
     input  wire        clk, rst,
@@ -28,11 +29,22 @@ module video_out (
     wire vsn = !(v >= 10'd581 && v < 10'd586);
     reg [3:0] d1, d2;
     // bits 0 à 2 : bleu, vert, rouge, actifs à 0 ; bit 3 : demi-intensité, comme dans Phosquale
-    wire       lit   = d2[3] && !blank;
+    // en mémoire répartie : les blocs du FPGA sont tous pris
+    (* ram_style = "distributed" *) reg [3:0] keep [0:255];
+    reg  [3:0] kept, kept_q;
+    reg  [7:0] px1, px2;
+    wire [3:0] now = blank ? 4'hF : pixel;                       // 15 : noir
+    always @(posedge clk) begin
+        px1 <= px; px2 <= px1;
+        if (d2[3] && !v[0]) keep[px2] <= now;
+        kept_q <= keep[px]; kept <= kept_q;
+    end
+    wire [3:0] dot   = v[0] ? kept : now;
+    wire       lit   = d2[3];
     // couleurs du menu de Phosquale : rouge clair (255, 64, 64), bleu nuit (0, 0, 96)
     wire       over = d2[2] && box;
     wire [7:0] tint = color == 4'd1 ? 8'd64 : 8'd0;
-    wire [7:0] level = pixel[3] ? 8'd150 : 8'd255;
+    wire [7:0] level = dot[3] ? 8'd150 : 8'd255;
     always @(posedge clk) begin
         h <= h == 10'd863 ? 10'd0 : h + 10'd1;
         if (h == 10'd863) v <= v == 10'd623 ? 10'd0 : v + 10'd1;
@@ -41,9 +53,9 @@ module video_out (
         x <= h < 10'd2 ? h + 10'd862 : h - 10'd2;
         if (h == 10'd2) y <= v;
         {de, hs, vs} <= d2[2:0];
-        r <= over ? {8{color[0]}} : lit && !pixel[2] ? level : 8'd0;
-        g <= over ? {8{color[1]}} | tint : lit && !pixel[1] ? level : 8'd0;
-        b <= over ? {8{color[2]}} | tint | (color[3] ? 8'd96 : 8'd0) : lit && !pixel[0] ? level : 8'd0;
+        r <= over ? {8{color[0]}} : lit && !dot[2] ? level : 8'd0;
+        g <= over ? {8{color[1]}} | tint : lit && !dot[1] ? level : 8'd0;
+        b <= over ? {8{color[2]}} | tint | (color[3] ? 8'd96 : 8'd0) : lit && !dot[0] ? level : 8'd0;
         if (rst) begin h <= 10'd0; v <= 10'd576; d1 <= 4'b0011; d2 <= 4'b0011; x <= 10'd861; y <= 10'd575; end
     end
 endmodule

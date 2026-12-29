@@ -1,4 +1,4 @@
-# Essais, version 0.7.1
+# Essais, version 0.8.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -14,6 +14,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Disquettes, version 0.6.0 | image de 320 Kio envoyée et vérifiée en 8,5 s, relue identique ; SQDOS démarre, écrit un fichier relu mot pour mot sur le PC, formate une disquette jugée bonne par l'outil de SQDOS |
 | Image des disquettes, version 0.6.0 | Invasion : titre, scores, partie ; SQDOS : invite et `CAT` ; FLEX et Forth-83 : page d'accueil comme dans Phosquale, clavier compris (environ 20 s de démarrage) |
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
+| EF9365 et affichage, version 0.8.0, chargement provisoire | exemples `vitrine` et `flotte`, Squale Intro, menu, SQLMON 2026.8 : images bonnes |
 | Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
@@ -35,6 +36,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Essai | Résultat |
 |---|---|
 | 6809 contre celui de Phosquale : registres, écritures, durée | 3 000 000 instructions au hasard, 0 écart |
+| EF9365 contre celui de Phosquale 0.33.0, à la période près : mémoire, registres, durées, arrêts en plein tracé avec changement de réglages | 20 000 commandes, 11 469 arrêts, 0 écart |
 | SYNC, CWAI, NMI avant et après LDS | conformes à la fiche ; CWAI n'est pas comparé à Phosquale |
 | Son de l'AY contre Phosquale | 2 100 000 pas, 0 écart |
 | ACIA 6850 contre celle de Phosquale | 60 000 000 cycles, 0 écart |
@@ -45,7 +47,8 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Codage TMDS | tout octet se décode, équilibre tenu |
 | HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |
-| Technical Demo, SBASIC 2.37, VCCC 2025, 600 images | 0 point d'écart |
+| Squale Intro, Technical Demo, VCCC 2025, exemples `flotte` et `vitrine` de Phosquale, 600 images | 0 point d'écart, seconde copie des lignes comprise |
+| SBASIC 2.37, 600 images, version 0.6.0 | 0 point d'écart |
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
 | Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
 | Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
@@ -63,17 +66,21 @@ Le clavier USB simulé contrôle les CRC, le bourrage et les adresses de l'hôte
 Toute la suite passe aussi dans un clone neuf, avec le Phosquale public, donc SQLMON et les caractères de remplacement.
 Pour Invasion, l'instant de l'appui compte : la comparaison envoie les mêmes touches aux mêmes images des deux côtés.
 
-## Écart restant
+## Écarts
 
-Squale Intro : 1 200 à 1 650 points selon l'instant, tous vus dans le dernier chiffre du compteur, qui change sans cesse.
-Hypothèse, non vérifiée : l'image HDMI suit le balayage et montre le chiffre à moitié tracé, alors que Phosquale donne l'image terminée.
+Les 1 200 à 1 650 points de Squale Intro, notés jusqu'à la 0.7.1, ont disparu : Phosquale trace point par point depuis sa 0.30.0, et les deux font les caractères par colonnes.
 
-Avec Technical Demo, ulx3s_squale 0.2.0 avait des écarts en faisant piloter le bus par le 6809 de Phosquale. Ici il n'y en a pas.
+La notice ne dit pas ce qui se passe dans deux cas, que chacun traite à sa façon et que l'essai écarte :
+
+- une commande donnée pendant une autre : perdue ici ; Phosquale finit d'un coup le tracé en cours, puis la prend ;
+- un pointillé changé en plein trait.
+
+Les deux viennent du même auteur et de la même lecture de la notice : cet accord ne prouve pas la conformité à une vraie puce.
 
 ## Synthèse
 
-yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite, version 0.7.0 : 16 580 LUT4 (79 %), 4 686 bascules (30 %), 46 blocs BSRAM sur 46, les deux PLL.
-Vitesse estimée : 55 MHz pour 27 demandés. Le fichier produit n'a pas été simulé après synthèse.
+yosys, nextpnr-himbaechel et gowin_pack d'OSS CAD Suite, version 0.8.0 : 17 144 LUT4 (82 %), 4 837 bascules (31 %), 46 blocs BSRAM sur 46, les deux PLL.
+Vitesse estimée : 53 MHz pour 27 demandés. Le fichier produit n'a pas été simulé après synthèse.
 
 ## À faire sur la vraie carte
 

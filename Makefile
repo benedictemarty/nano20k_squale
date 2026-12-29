@@ -31,14 +31,14 @@ DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes demos prog flash clean FORCE
+.PHONY: all tests lint test-cpu test-ef test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes demos prog flash clean FORCE
 all: build/nano20k_squale.fs build/bande build/disquette
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
-# le moniteur libre n'est pas dans le dépôt de Phosquale : assemblé s'il manque
-$(P)/rom/moniteur.bin:
+# le moniteur libre n'est pas dans le dépôt de Phosquale : assemblé s'il manque ou s'il est plus vieux que ses sources
+$(P)/rom/moniteur.bin: $(wildcard $(P)/rom/*.asm $(P)/rom/*.inc)
 	$(MAKE) -C $(P) rom/moniteur.bin
 build/moniteur.choix: FORCE
 	@mkdir -p build
@@ -64,6 +64,9 @@ lint: build/charset.hex build/monitor.hex $(MENU_HEX)
 build/cpu/tb: tests/tb_cpu.cpp rtl/cpu6809.v build/core/cpu/m6809.o
 	@rm -f $@
 	$(VERI) --top-module cpu6809 --Mdir build/cpu -CFLAGS "$(CXXF)" -o tb rtl/cpu6809.v $(CURDIR)/tests/tb_cpu.cpp $(CURDIR)/build/core/cpu/m6809.o
+build/ef/tb: tests/tb_ef9365.cpp rtl/ef9365.v rtl/squale_video.v build/core/video/ef9365.o build/charset.hex
+	@rm -f $@
+	$(VERI) --top-module squale_video --Mdir build/ef -CFLAGS '$(CXXF) -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -o tb rtl/ef9365.v rtl/squale_video.v $(CURDIR)/tests/tb_ef9365.cpp $(CURDIR)/build/core/video/ef9365.o
 build/ay/tb: tests/tb_ay.cpp rtl/ay8910.v build/core/audio/ay8910.o
 	@rm -f $@
 	$(VERI) --top-module ay8910 --Mdir build/ay -CFLAGS "$(CXXF)" -o tb rtl/ay8910.v $(CURDIR)/tests/tb_ay.cpp $(CURDIR)/build/core/audio/ay8910.o
@@ -109,6 +112,8 @@ build/machine/tb: tools/bande.h tools/disquette.h tests/usbmodel.h tests/sdmodel
 
 test-cpu: build/cpu/tb
 	build/cpu/tb 3000000
+test-ef: build/ef/tb
+	build/ef/tb
 test-ay: build/ay/tb
 	build/ay/tb
 test-acia: build/acia/tb
@@ -143,13 +148,18 @@ test-machine: build/bref.wav build/machine/tb build/sd/fait
 	@if [ -f $(P)/cartouches/terminal.rom ]; then MODEM="BONJOUR LE SQUALE" TARD=400:salut build/machine/tb 700 n $(P)/cartouches/terminal.rom; else echo "terminal.rom absente, essai du modem sauté"; fi
 	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
 	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
+# programmes animés, image prise en plein mouvement ; les deux exemples se font par « make exemples » dans Phosquale
+ANIMES := $(P)/build/exemples/flotte.rom $(P)/build/exemples/vitrine.rom $(addprefix $(P)/roms/,squale_intro.rom squale_technical_demo.rom vccc2025.rom)
+test-animes: build/machine/tb
+	@for f in $(filter-out $(wildcard $(ANIMES)),$(ANIMES)); do echo "$$f absente, essai sauté"; done
+	@printf '%s\n' $(wildcard $(ANIMES)) | xargs -r -P 5 -I{} build/machine/tb 600 "" {}
 # copies : les images de Phosquale ne sont jamais ouvertes en écriture
 test-disquettes: build/machine/tb
 	@for f in disquettes/invasion.imd build/dos/systeme.imd; do if [ -f $(P)/$$f ]; then cp -f $(P)/$$f build/essai-$$(basename $$f) && chmod u+w build/essai-$$(basename $$f); fi; done
 	@if [ -f build/essai-invasion.imd ]; then DISQUE=build/essai-invasion.imd build/machine/tb 750 ""; else echo "invasion.imd absente, essai sauté"; fi
 	@if [ -f build/essai-systeme.imd ]; then DISQUE=build/essai-systeme.imd DISQUE2=build/essai-systeme.imd TARD="440:/|560:build 1.essai/|900:abc/|1020:#/" \
 	  build/machine/tb 1350 ""; else echo "SQDOS absent, essai sauté"; fi
-tests: lint test-cpu test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-disquettes
+tests: lint test-cpu test-ef test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done
