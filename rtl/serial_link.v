@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: EUPL-1.2
+// Commandes venues du port série : texte frappé au clavier, touches, manettes, cartouche.
+//   octet seul        caractère ASCII, tapé comme par un utilisateur (4 images enfoncé, 4 images relâché)
+//   01 'C' bas haut   cartouche, taille sur 16 bits (0 = 65536), puis les données ; la machine est arrêtée puis relancée
+//   01 'E'            retire la cartouche et relance      01 'R'  relance
+//   01 'K' code       touche : bit 7 enfoncée, bits 5 à 3 rangée, bits 2 à 0 place ; places 0 des rangées 0 à 2 : Shift, Ctrl, Lock
+//   01 'J' m1 m2      manettes : bits 0 à 3 droite, gauche, bas, haut ; bit 7 tir
+`default_nettype none
+module serial_link #(parameter SECOND = 27_000_000) (
+    input  wire        clk, rst,
+    input  wire [7:0]  rx,
+    input  wire        rx_valid,
+    input  wire        frame,           // une fois par image
+    input  wire        restarted,       // machine relancée
+    output wire [63:0] keys,
+    output wire [2:0]  mods,            // Lock, Shift, Ctrl : bits 4, 5 et 6 du port B
+    output reg  [7:0]  joy1, joy2,
+    output reg         halt,
+    output reg         cart_present,
+    output reg  [15:0] cart_last,
+    output reg         cart_we,
+    output reg  [15:0] cart_waddr,
+    output reg  [7:0]  cart_wdata
+);
+    localparam TEXT = 3'd0, CMD = 3'd1, KEY = 3'd2, JOY1 = 3'd3, JOY2 = 3'd4, SIZE1 = 3'd5, SIZE2 = 3'd6, LOAD = 3'd7;
+    reg [2:0]  st;
+    reg [24:0] idle;
+    reg [15:0] waddr;
+    reg [63:0] held;
+    reg [2:0]  hmods;
+
+    // file d'attente du texte
+    reg [6:0]  fifo [0:63];
+    reg [5:0]  wp, rp;
+    reg [6:0]  ch;
+    wire [7:0] k;
+    keymap map (.ascii(ch), .key(k));
+    wire       ctl = !k[7] && ch >= 7'd1 && ch <= 7'd26;         // Ctrl + lettre
+    wire [7:0] kl;
+    keymap map2 (.ascii({2'b11, ch[4:0]}), .key(kl));
+    wire [5:0] pos = ctl ? kl[5:0] : k[5:0];
+
+    // frappe ; le Squale démarre verrouillé, un appui sur Shift le déverrouille avant le premier caractère
+    localparam WAIT = 3'd0, UNLOCK = 3'd1, UNLOCKED = 3'd2, READ = 3'd3, DOWN = 3'd4, UP = 3'd5;
+    reg [2:0]  ts;
+    reg [2:0]  cnt;
+    reg        unlocked;
+    reg  [6:0] settle;                                           // le moniteur met du temps à écouter le clavier : 100 images
+    wire       down = ts == DOWN && (k[7] || ctl);
+    wire [63:0] raw = held | (down ? 64'd1 << pos : 64'd0);
+    assign keys = raw & 64'hFEFEFEFEFEFEFEFE;                    // les places 0 ne sont pas câblées
+    assign mods = hmods | {down && ctl, (down && k[7] && k[6]) || ts == UNLOCK, 1'b0};
+
+    always @(posedge clk) begin
+        cart_we <= 1'b0;
+        idle <= rx_valid || st == TEXT ? 25'd0 : idle + 25'd1;
+        if (halt && st == TEXT && restarted) halt <= 1'b0;
+        if (rx_valid) case (st)
+            TEXT: if (rx == 8'h01) st <= CMD;
+                  else if (!rx[7] && wp + 6'd1 != rp) begin fifo[wp] <= rx[6:0]; wp <= wp + 6'd1; end
+            CMD: begin
+                st <= TEXT;
+                case (rx)
+                    "C": begin st <= SIZE1; halt <= 1'b1; cart_present <= 1'b0; end
+                    "E": begin halt <= 1'b1; cart_present <= 1'b0; end
+                    "R": halt <= 1'b1;
+                    "K": st <= KEY;
+                    "J": st <= JOY1;
+                    default: ;
+                endcase
+            end
+            KEY: begin
+                st <= TEXT;
+                if (rx[2:0] == 3'd0) case (rx[5:3])
+                    3'd0: hmods[1] <= rx[7];
+                    3'd1: hmods[2] <= rx[7];
+                    3'd2: hmods[0] <= rx[7];
+                    default: ;
+                endcase else held[rx[5:0]] <= rx[7];
+            end
+            JOY1: begin joy1 <= rx & 8'h8F; st <= JOY2; end
+            JOY2: begin joy2 <= rx & 8'h8F; st <= TEXT; end
+            SIZE1: begin cart_last[7:0] <= rx; st <= SIZE2; end
+            SIZE2: begin cart_last <= {rx, cart_last[7:0]} - 16'd1; waddr <= 16'd0; st <= LOAD; end
+            default: begin
+                cart_we <= 1'b1;
+                cart_waddr <= waddr;
+                cart_wdata <= rx;
+                waddr <= waddr + 16'd1;
+                if (waddr == cart_last) begin st <= TEXT; cart_present <= 1'b1; end
+            end
+        endcase else if (idle == SECOND) st <= TEXT;             // commande abandonnée ; la machine repart
+
+        if (hmods[1]) unlocked <= 1'b1;
+        if (ts == READ) begin
+            ch <= fifo[rp];
+            rp <= rp + 6'd1;
+            ts <= DOWN;
+            cnt <= 3'd0;
+        end else if (frame) begin
+            cnt <= cnt + 3'd1;
+            case (ts)
+                WAIT: begin cnt <= 3'd0; if (wp != rp && settle == 7'd100) ts <= unlocked ? READ : UNLOCK; end
+                UNLOCK: if (cnt == 3'd3) begin cnt <= 3'd0; ts <= UNLOCKED; unlocked <= 1'b1; end
+                UNLOCKED, UP: if (cnt == 3'd3) begin cnt <= 3'd0; ts <= wp != rp ? READ : WAIT; end
+                default: if (cnt == 3'd3) begin cnt <= 3'd0; ts <= UP; end
+            endcase
+        end
+        if (frame && settle != 7'd100) settle <= settle + 7'd1;
+        if (halt) begin settle <= 7'd0; ts <= WAIT; unlocked <= 1'b0; if (st == TEXT) begin rp <= wp; end held <= 64'd0; hmods <= 3'd0; end
+        if (rst) begin
+            settle <= 7'd0;
+            st <= TEXT; ts <= WAIT; cnt <= 3'd0; unlocked <= 1'b0; wp <= 6'd0; rp <= 6'd0; held <= 64'd0; hmods <= 3'd0; joy1 <= 8'd0; joy2 <= 8'd0;
+            halt <= 1'b0; cart_present <= 1'b0; cart_last <= 16'd0; idle <= 25'd0; ch <= 7'd0; waddr <= 16'd0;
+        end
+    end
+endmodule
+`default_nettype wire

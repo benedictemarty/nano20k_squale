@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SDRAM de 8 Mio contenue dans le GW2AR-18 (32 bits, 4 bancs, 2048 lignes, 256 colonnes), à 27 MHz.
+// Trois créneaux fixes par cycle du 6809, qui dure 30 ou 31 clk : processeur, cartouche, rafraîchissement.
+// La puce reçoit l'horloge inversée : ses entrées et ses sorties ont une demi-période de marge.
+`default_nettype none
+module sdram32 #(parameter INIT = 5400) (   // 200 µs
+    input  wire        clk, rst,
+    input  wire        cyc,             // dernier clk d'un cycle du processeur
+    output reg         ready,           // initialisation finie
+    // processeur : adresse stable dès le premier clk du cycle, donnée prête au 6e
+    input  wire        cpu_en, cpu_we,
+    input  wire [15:0] cpu_addr,
+    input  wire [7:0]  cpu_din,
+    output reg  [7:0]  cpu_q,
+    // cartouche
+    input  wire        cart_we,         // un clk
+    input  wire [15:0] cart_waddr,
+    input  wire [7:0]  cart_wdata,
+    input  wire [15:0] cart_addr,
+    output reg  [7:0]  cart_q,
+    // puce
+    output reg         cs_n, ras_n, cas_n, we_n,
+    output reg  [1:0]  ba,
+    output reg  [10:0] a,
+    output reg  [3:0]  dqm,
+    output reg  [31:0] dq_o,
+    output reg         dq_oe,
+    input  wire [31:0] dq_i
+);
+    localparam NOP = 4'b0111, ACT = 4'b0011, RD = 4'b0101, WR = 4'b0100, PRE = 4'b0010, REF = 4'b0001, LMR = 4'b0000;
+    initial {cs_n, ras_n, cas_n, we_n, dq_oe} = {NOP, 1'b0};     // rien avant le premier front
+    reg [12:0] boot;
+    reg [4:0]  t;
+    reg        pend;                    // octet de cartouche à écrire
+    reg [15:0] paddr;
+    reg [7:0]  pdata;
+    reg        busy, bwe;               // créneau en cours
+    reg [15:0] baddr;
+    reg [7:0]  bdata;
+    reg        bcart;
+    wire       slot_cpu  = t == 5'd0;
+    wire       slot_cart = t == 5'd10;
+
+    always @(posedge clk) begin
+        {cs_n, ras_n, cas_n, we_n} <= NOP;
+        dq_oe <= 1'b0;
+        dqm   <= 4'b0000;
+        t <= cyc ? 5'd0 : t == 5'd31 ? 5'd31 : t + 5'd1;
+        if (cart_we) begin pend <= 1'b1; paddr <= cart_waddr; pdata <= cart_wdata; end
+
+        if (!ready) begin
+            boot <= boot + 13'd1;
+            case (boot)
+                INIT:      begin {cs_n, ras_n, cas_n, we_n} <= PRE; a <= 11'h400; end
+                INIT + 4:  {cs_n, ras_n, cas_n, we_n} <= REF;
+                INIT + 12: {cs_n, ras_n, cas_n, we_n} <= REF;
+                INIT + 20: begin {cs_n, ras_n, cas_n, we_n} <= LMR; ba <= 2'd0; a <= 11'h020; end   // CAS 2, un mot
+                INIT + 24: ready <= cyc;
+                default: ;
+            endcase
+            if (boot == INIT + 24) boot <= boot;
+            busy <= 1'b0;
+        end else begin
+            if ((slot_cpu && cpu_en) || slot_cart) begin
+                busy  <= 1'b1;
+                bcart <= slot_cart;
+                bwe   <= slot_cart ? pend : cpu_we;
+                baddr <= slot_cart ? (pend ? paddr : cart_addr) : cpu_addr;
+                bdata <= slot_cart ? pdata : cpu_din;
+                {cs_n, ras_n, cas_n, we_n} <= ACT;
+                ba <= {1'b0, slot_cart};
+                a  <= {5'd0, slot_cart ? (pend ? paddr[15:10] : cart_addr[15:10]) : cpu_addr[15:10]};
+                if (slot_cart && !cart_we) pend <= 1'b0;
+            end
+            if (busy && (t == 5'd2 || t == 5'd12)) begin
+                {cs_n, ras_n, cas_n, we_n} <= bwe ? WR : RD;
+                a <= {3'b100, baddr[9:2]};                       // A10 : précharge automatique
+                if (bwe) begin dqm <= ~(4'd1 << baddr[1:0]); dq_oe <= 1'b1; dq_o <= {4{bdata}}; end
+            end
+            if (busy && (t == 5'd4 || t == 5'd14)) begin
+                busy <= 1'b0;
+                if (!bwe) begin
+                    if (bcart) cart_q <= dq_i[8*baddr[1:0] +: 8];
+                    else       cpu_q  <= dq_i[8*baddr[1:0] +: 8];
+                end
+            end
+            if (t == 5'd20) {cs_n, ras_n, cas_n, we_n} <= REF;
+        end
+        if (rst) begin
+            boot <= 13'd0; ready <= 1'b0; busy <= 1'b0; pend <= 1'b0; t <= 5'd31; cpu_q <= 8'd0; cart_q <= 8'hFF;
+            bwe <= 1'b0; bcart <= 1'b0; ba <= 2'd0; a <= 11'd0;
+        end
+    end
+endmodule
+`default_nettype wire

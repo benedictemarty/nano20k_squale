@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: EUPL-1.2
+# make | make tests | make demos DEMOS="cartouche.rom ..." | make prog | make flash
+PHOSQUALE ?= ../Phosquale
+OSS ?= $(HOME)/oss-cad-suite
+P := $(abspath $(PHOSQUALE))
+# moniteur : « origine » (SQMON V2R1) ou « libre » (SQLMON, de Phosquale)
+MONITEUR ?= $(if $(wildcard $(P)/roms/sqmon_2r1.bin),origine,libre)
+MONITOR_ROM ?= $(P)/$(if $(filter libre,$(MONITEUR)),rom/moniteur.bin,roms/sqmon_2r1.bin)
+CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
+
+CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_board.v cpu6809.v sdram32.v keymap.v uart_rx.v serial_link.v \
+            video_out.v i2s_out.v squale_core.v)
+TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/top_nano20k.v
+PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
+         io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c
+PCORE := $(patsubst %.c,build/core/%.o,$(PSRC))
+CFLAGS := -O2 -std=c11 -D_DEFAULT_SOURCE -I$(P)/include
+VERI  := verilator --cc --exe --build -j 0 -O3 -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP
+CXXF  := -std=c++17 -O2 -I$(P)/include
+BAUD  := 8
+
+DEVICE := GW2AR-LV18QN88C8/I7
+FAMILY := GW2A-18C
+export PATH := $(PATH):$(OSS)/bin
+
+.PHONY: all tests lint test-cpu test-ay test-tmds test-outil test-machine demos prog flash clean FORCE
+all: build/nano20k_squale.fs
+
+build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+build/moniteur.choix: FORCE
+	@mkdir -p build
+	@echo '$(MONITOR_ROM)' | cmp -s - $@ || echo '$(MONITOR_ROM)' > $@
+build/monitor.hex: $(MONITOR_ROM) build/moniteur.choix
+	@test $$(stat -c %s $<) = 8192 || { echo "$< : 8192 octets attendus"; exit 1; }
+	xxd -c1 -p $< > $@
+build/charset.hex: tests/charset_hex.c $(P)/src/video/ef9365.c $(wildcard $(CHARSET_ROM))
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o build/charset_hex tests/charset_hex.c $(P)/src/video/ef9365.c
+	build/charset_hex $(CHARSET_ROM) > $@
+
+lint: build/charset.hex build/monitor.hex
+	verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-CASEOVERLAP --top-module squale_core $(CORE_RTL)
+	verilator --lint-only -Wall -Wno-UNUSEDSIGNAL rtl/tmds_encoder.v
+
+build/cpu/tb: tests/tb_cpu.cpp rtl/cpu6809.v build/core/cpu/m6809.o
+	@rm -f $@
+	$(VERI) --top-module cpu6809 --Mdir build/cpu -CFLAGS "$(CXXF)" -o tb rtl/cpu6809.v $(CURDIR)/tests/tb_cpu.cpp $(CURDIR)/build/core/cpu/m6809.o
+build/ay/tb: tests/tb_ay.cpp rtl/ay8910.v build/core/audio/ay8910.o
+	@rm -f $@
+	$(VERI) --top-module ay8910 --Mdir build/ay -CFLAGS "$(CXXF)" -o tb rtl/ay8910.v $(CURDIR)/tests/tb_ay.cpp $(CURDIR)/build/core/audio/ay8910.o
+build/tmds/tb: tests/tb_tmds.cpp rtl/tmds_encoder.v
+	@rm -f $@
+	$(VERI) --top-module tmds_encoder --Mdir build/tmds -CFLAGS "$(CXXF)" -o tb rtl/tmds_encoder.v $(CURDIR)/tests/tb_tmds.cpp
+build/machine/tb: tests/tb_core.cpp $(CORE_RTL) $(PCORE) build/charset.hex build/monitor.hex
+	@rm -f $@
+	$(VERI) --top-module squale_core -GBAUD_DIV=$(BAUD) --Mdir build/machine \
+	  -CFLAGS '$(CXXF) -DBAUD=$(BAUD) -DMONITOR=\"$(MONITOR_ROM)\" -DCHARSET_ROM=\"$(CHARSET_ROM)\"' -LDFLAGS "-lm" \
+	  -o tb $(CORE_RTL) $(CURDIR)/tests/tb_core.cpp $(abspath $(PCORE))
+
+test-cpu: build/cpu/tb
+	build/cpu/tb 3000000
+test-ay: build/ay/tb
+	build/ay/tb
+test-tmds: build/tmds/tb
+	build/tmds/tb
+test-outil:
+	python3 tests/test_outil.py
+test-machine: build/machine/tb
+	build/machine/tb 200 ""
+	build/machine/tb 500 mf100
+	@if [ -f $(P)/cartouches/invasion.rom ]; then build/machine/tb 400 1 $(P)/cartouches/invasion.rom; else echo "invasion.rom absente, essai de cartouche sauté"; fi
+tests: lint test-cpu test-ay test-tmds test-outil test-machine
+# programmes animés : l'écart avec Phosquale est affiché, sans verdict
+demos: build/machine/tb
+	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done
+
+build/nano20k_squale.json: $(TOP_RTL) build/charset.hex build/monitor.hex
+	$(OSS)/bin/yosys -q -l build/yosys.log -p "read_verilog $(TOP_RTL); synth_gowin -top top_nano20k -json $@; tee -o build/stat.txt stat"
+build/pnr.json: build/nano20k_squale.json constraints/nano20k.cst
+	$(OSS)/bin/nextpnr-himbaechel --device $(DEVICE) --vopt family=$(FAMILY) --vopt cst=constraints/nano20k.cst --freq 27 \
+	  --json $< --write $@ -q -l build/pnr.log || { tail -30 build/pnr.log; exit 1; }
+	@grep -E 'Max frequency' build/pnr.log | tail -3
+build/nano20k_squale.fs: build/pnr.json
+	$(OSS)/bin/gowin_pack -d $(FAMILY) -o $@ $<
+prog: build/nano20k_squale.fs
+	openFPGALoader -b tangnano20k $<
+flash: build/nano20k_squale.fs
+	openFPGALoader -b tangnano20k -f $<
+clean:
+	rm -rf build

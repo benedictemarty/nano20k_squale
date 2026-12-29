@@ -1,0 +1,11 @@
+build/
+/roms/
+*.rom
+*.bin
+*.hex
+*.fs
+*.vcd
+*.ppm
+__pycache__/
+CHANGELOG.md
+ROADMAP.md
