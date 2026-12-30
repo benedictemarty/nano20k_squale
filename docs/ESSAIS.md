@@ -16,6 +16,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
 | EF9365 et affichage, version 0.8.0, chargement provisoire | exemples `vitrine` et `flotte`, Squale Intro, menu, SQLMON 2026.8 : images bonnes |
 | Poker de Phosquale 0.37.0, en cartouche, version 0.8.0 | titre, table, mise et donne |
+| Choix des fichiers du PC par F2, outil 0.9.0, carte 0.8.0 | essayé par l'utilisateur, qui le dit bon |
 | Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
@@ -56,7 +57,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
 | Invasion choisie dans le menu, par S2, par le port série, puis au clavier USB | 0 point d'écart |
 | Clavier USB simulé au niveau des fils : reconnaissance, 46 touches contre la table de Phosquale, menu, débranchement, manette | conforme |
-| Choix des fichiers du PC par F2, fausse carte et terminal simulé | conforme ; pas encore essayé avec la vraie carte |
+| Choix des fichiers du PC par F2, fausse carte et terminal simulé | conforme |
 | `MF100` tapé au clavier USB, machine entière | 0 point d'écart |
 
 Les images de cartes viennent de `mkfs.vfat`, sont remplies par `tests/images_sd.py` et contrôlées par `fsck.vfat`. Le modèle de carte SD est écrit
