@@ -116,7 +116,7 @@ La machine continue de tourner derrière. Volume et moniteur reviennent à leur 
 Port par défaut `/dev/ttyUSB1`, sinon `--port` avant la commande. Ce qui est envoyé est perdu à l'extinction.
 Un terminal ne signale pas le relâchement des touches : les flèches sont tenues 0,6 s, ce qui est peu commode pour jouer.
 
-**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale`, `../SqPoker` et `../sqminitel` (ou de `--dossier DOSSIER`, à répéter au besoin).
+**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale` et `../SqPoker` (ou de `--dossier DOSSIER`, à répéter au besoin).
 Taper un numéro ou le chemin d'un fichier, puis Entrée : la carte le reçoit et démarre dessus. Pour une disquette ou une cassette, la cartouche en place est retirée.
 S1 et S2 sauvent la disquette du lecteur 1 ou 2 dans le dossier courant. Si le Squale a écrit sur la disquette à remplacer, l'outil demande d'abord quoi en faire.
 
@@ -146,12 +146,14 @@ FLEX, Forth-83 et SQDOS fonctionnent. FLEX met une vingtaine de secondes à dém
 
 ### Modem
 
-Le plus simple est [SQMINITEL](https://github.com/benedictemarty/sqminitel), terminal Minitel, cloné à côté puis construit par `make` :
-dans `squale.py clavier`, F2, le numéro de `sqminitel.rom`, puis le serveur. Sur le Squale, touche 1 pour prendre la ligne ; 3 montre les touches.
+Dans `squale.py clavier`, F2 puis M choisit le serveur ; F2 charge ensuite un terminal, par exemple `terminal.rom`. Ou, directement :
+
+```sh
+python3 tools/squale.py cartouche ../Phosquale/cartouches/terminal.rom
+python3 tools/squale.py clavier --modem HOTE:PORT
+```
 
 ![MiniPavi sur la carte](docs/images/minitel.png)
-
-F2 puis M change de serveur. Un autre programme : `squale.py cartouche ../Phosquale/cartouches/terminal.rom`, puis `squale.py clavier --modem HOTE:PORT`.
 
 La carte n'a pas d'accès au réseau : le PC appelle pour elle, quand un programme du Squale prend la ligne. 1 200 bauds en réception, 75 en émission.
 **Rien n'est chiffré** : ne pas y taper de mot de passe.

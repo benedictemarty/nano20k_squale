@@ -16,7 +16,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
 | EF9365 et affichage, version 0.8.0, chargement provisoire | exemples `vitrine` et `flotte`, Squale Intro, menu, SQLMON 2026.8 : images bonnes |
 | Poker de Phosquale 0.37.0, en cartouche, version 0.8.0 | titre, table, mise et donne |
-| SQMINITEL 0.6.0, choisi par F2, outil 0.9.1, carte 0.8.0 | page d'accueil de MiniPavi, le vrai serveur, reçue et affichée |
+| Terminal Minitel, choisi par F2, outil 0.9.1, carte 0.8.0 | page d'accueil de MiniPavi, le vrai serveur, reçue et affichée |
 | Choix des fichiers du PC par F2, outil 0.9.0, carte 0.8.0 | essayé par l'utilisateur, qui le dit bon |
 | Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
@@ -79,9 +79,6 @@ La notice ne dit pas ce qui se passe dans deux cas, que chacun traite à sa faç
 
 - une commande donnée pendant une autre : perdue ici ; Phosquale finit d'un coup le tracé en cours, puis la prend ;
 - un pointillé changé en plein trait.
-
-SQMINITEL 0.6.0 : 72 points à son menu. La carte n'est pas en cause : le programme lit une case de mémoire qu'il n'a pas initialisée (`dmax`, 024B).
-Phosquale montre la même image quand sa mémoire de départ est remplie de A5 au lieu de zéros.
 
 Les deux viennent du même auteur et de la même lecture de la notice : cet accord ne prouve pas la conformité à une vraie puce.
 
