@@ -254,6 +254,26 @@ class Fichiers(unittest.TestCase):
         self.assertIn("Échec", self.choisit(c, "4")[0])          # image illisible : dit, sans rien envoyer
         self.assertEqual(c.presentes, 0)
 
+    def test_serveur(self):
+        """SQMINITEL demande le serveur s'il n'y en a pas ; M le change ; une adresse fausse ne change rien."""
+        os.rename(self.d.name + "/cartouches/b.rom", self.d.name + "/cartouches/sqminitel.rom")
+        c, m = FausseCarte(), squale.Modem(None, None)
+        self.assertIn("pas de serveur", m.message("L", 1, 0))
+
+        def tour(*reponses):
+            suite = list(reponses)
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = squale.choisit(c, [self.d.name + "/cartouches/sqminitel.rom"], lambda _: suite.pop(0), m)
+            self.assertEqual(suite, [])
+            return r
+        self.assertIn("sqminitel.rom", tour("1", "1"))
+        self.assertEqual((m.cible, len(c.ordres)), (("go.minipavi.fr", 516), 1))
+        tour("1")
+        self.assertIn("exemple:23", tour("m", "exemple:23"))
+        self.assertIn("Échec", tour("M", "9"))
+        tour("M", "")
+        self.assertEqual(m.cible, ("exemple", 23))
+
     def test_disquette(self):
         if not os.path.exists(squale.DISQUETTE):
             self.skipTest("build/disquette absent")

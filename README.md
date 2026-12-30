@@ -12,7 +12,7 @@ La machine est écrite en Verilog et comparée, point par point et cycle par cyc
 
 Images prises sur la sortie HDMI d'une vraie carte.
 
-**Version 0.9.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
+**Version 0.9.1.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
 Essayé **en simulation seulement** : carte micro-SD, clavier et manette USB, haut-parleur.
 
 | Fait | Absent |
@@ -48,7 +48,7 @@ Phosquale doit être à côté, dans `../Phosquale` (sinon `make PHOSQUALE=dossi
 ```sh
 git clone https://github.com/benedictemarty/Phosquale.git
 git clone https://github.com/benedictemarty/nano20k_squale.git
-make -C Phosquale rom/moniteur.bin cartouches/invasion.rom cartouches/poker.rom cartouches/terminal.rom cassettes/invasion.wav disquettes/invasion.imd exemples
+make -C Phosquale rom/moniteur.bin cartouches/invasion.rom cartouches/terminal.rom cassettes/invasion.wav disquettes/invasion.imd exemples
 cd nano20k_squale
 make                      # build/nano20k_squale.fs, en 6 minutes environ
 ```
@@ -74,7 +74,7 @@ python3 tools/squale.py clavier           # 1 pour jouer, flèches, Tab pour tir
 ```
 
 `build/exemples/vitrine.rom` et `flotte.rom`, dans Phosquale, montrent des sprites et des tracés rapides.
-`cartouches/poker.rom` est un vidéo-poker.
+[SqPoker](https://github.com/benedictemarty/SqPoker), cloné à côté puis construit par `make`, est un vidéo-poker.
 
 ## Utiliser
 
@@ -116,7 +116,7 @@ La machine continue de tourner derrière. Volume et moniteur reviennent à leur 
 Port par défaut `/dev/ttyUSB1`, sinon `--port` avant la commande. Ce qui est envoyé est perdu à l'extinction.
 Un terminal ne signale pas le relâchement des touches : les flèches sont tenues 0,6 s, ce qui est peu commode pour jouer.
 
-**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale` (ou de `--dossier DOSSIER`, à répéter au besoin).
+**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale`, `../SqPoker` et `../sqminitel` (ou de `--dossier DOSSIER`, à répéter au besoin).
 Taper un numéro ou le chemin d'un fichier, puis Entrée : la carte le reçoit et démarre dessus. Pour une disquette ou une cassette, la cartouche en place est retirée.
 S1 et S2 sauvent la disquette du lecteur 1 ou 2 dans le dossier courant. Si le Squale a écrit sur la disquette à remplacer, l'outil demande d'abord quoi en faire.
 
@@ -146,10 +146,12 @@ FLEX, Forth-83 et SQDOS fonctionnent. FLEX met une vingtaine de secondes à dém
 
 ### Modem
 
-```sh
-python3 tools/squale.py cartouche ../Phosquale/cartouches/terminal.rom
-python3 tools/squale.py clavier --modem HOTE:PORT
-```
+Le plus simple est [SQMINITEL](https://github.com/benedictemarty/sqminitel), terminal Minitel, cloné à côté puis construit par `make` :
+dans `squale.py clavier`, F2, le numéro de `sqminitel.rom`, puis le serveur. Sur le Squale, touche 1 pour prendre la ligne ; 3 montre les touches.
+
+![MiniPavi sur la carte](docs/images/minitel.png)
+
+F2 puis M change de serveur. Un autre programme : `squale.py cartouche ../Phosquale/cartouches/terminal.rom`, puis `squale.py clavier --modem HOTE:PORT`.
 
 La carte n'a pas d'accès au réseau : le PC appelle pour elle, quand un programme du Squale prend la ligne. 1 200 bauds en réception, 75 en émission.
 **Rien n'est chiffré** : ne pas y taper de mot de passe.

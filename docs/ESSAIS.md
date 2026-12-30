@@ -1,4 +1,4 @@
-# Essais, version 0.9.0
+# Essais, version 0.9.1
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -16,6 +16,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
 | EF9365 et affichage, version 0.8.0, chargement provisoire | exemples `vitrine` et `flotte`, Squale Intro, menu, SQLMON 2026.8 : images bonnes |
 | Poker de Phosquale 0.37.0, en cartouche, version 0.8.0 | titre, table, mise et donne |
+| SQMINITEL 0.6.0, choisi par F2, outil 0.9.1, carte 0.8.0 | page d'accueil de MiniPavi, le vrai serveur, reçue et affichée |
 | Choix des fichiers du PC par F2, outil 0.9.0, carte 0.8.0 | essayé par l'utilisateur, qui le dit bon |
 | Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
@@ -50,7 +51,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Codage TMDS | tout octet se décode, équilibre tenu |
 | HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
 | Machine entière, image prise sur la sortie vidéo : moniteur d'origine, `MF100`, SQLMON | 0 point d'écart |
-| Squale Intro, Technical Demo, VCCC 2025, Poker, exemples `flotte` et `vitrine` de Phosquale, 600 images | 0 point d'écart, seconde copie des lignes comprise |
+| Squale Intro, Technical Demo, VCCC 2025, SqPoker, exemples `flotte` et `vitrine` de Phosquale, 600 images | 0 point d'écart, seconde copie des lignes comprise |
 | SBASIC 2.37, 600 images, version 0.6.0 | 0 point d'écart |
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
 | Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
@@ -78,6 +79,9 @@ La notice ne dit pas ce qui se passe dans deux cas, que chacun traite à sa faç
 
 - une commande donnée pendant une autre : perdue ici ; Phosquale finit d'un coup le tracé en cours, puis la prend ;
 - un pointillé changé en plein trait.
+
+SQMINITEL 0.6.0 : 72 points à son menu. La carte n'est pas en cause : le programme lit une case de mémoire qu'il n'a pas initialisée (`dmax`, 024B).
+Phosquale montre la même image quand sa mémoire de départ est remplie de A5 au lieu de zéros.
 
 Les deux viennent du même auteur et de la même lecture de la notice : cet accord ne prouve pas la conformité à une vraie puce.
 

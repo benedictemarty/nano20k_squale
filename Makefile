@@ -52,11 +52,11 @@ $(P)/rom/moniteur.bin: $(wildcard $(P)/rom/*.asm $(P)/rom/*.inc)
 	$(MAKE) -C $(P) rom/moniteur.bin
 build/moniteur.choix: FORCE
 	@mkdir -p build
-	@echo '$(MONITOR_ROM) $(OTHER_ROM)' | cmp -s - $@ || echo '$(MONITOR_ROM) $(OTHER_ROM)' > $@
+	@echo '$(MONITOR_ROM) $(OTHER_ROM) $(wildcard $(CHARSET_ROM))' | cmp -s - $@ || echo '$(MONITOR_ROM) $(OTHER_ROM) $(wildcard $(CHARSET_ROM))' > $@
 build/monitor.hex: $(MONITOR_ROM) $(OTHER_ROM) build/moniteur.choix
 	@for f in $(MONITOR_ROM) $(OTHER_ROM); do test $$(stat -c %s $$f) = 8192 || { echo "$$f : 8192 octets attendus"; exit 1; }; done
 	cat $(MONITOR_ROM) $(OTHER_ROM) | xxd -c1 -p > $@
-build/charset.hex: tests/charset_hex.c build/core/video/ef9365.o $(LIBRES) $(wildcard $(CHARSET_ROM))
+build/charset.hex: tests/charset_hex.c build/core/video/ef9365.o $(LIBRES) $(wildcard $(CHARSET_ROM)) build/moniteur.choix
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o build/charset_hex tests/charset_hex.c build/core/video/ef9365.o $(LIBRES)
 	build/charset_hex $(CHARSET_ROM) > $@
@@ -156,10 +156,11 @@ test-machine: build/bref.wav build/machine/tb build/sd/fait
 	@if [ -f $(P)/cartouches/invasion.rom ]; then MUET=1 build/machine/tb 400 1 $(P)/cartouches/invasion.rom; fi
 	ENREGISTRE=1 build/machine/tb 700 sf100f130f100
 	@if [ -f $(P)/cartouches/terminal.rom ]; then MODEM="BONJOUR LE SQUALE" TARD=400:salut build/machine/tb 700 n $(P)/cartouches/terminal.rom; else echo "terminal.rom absente, essai du modem sauté"; fi
+	@f=$(abspath $(P)/../sqminitel/build/sqminitel.rom); if [ -f $$f ]; then MODEM="BONJOUR LE SQUALE" TARD=450:salut build/machine/tb 800 1 $$f; else echo "$$f absente, essai sauté"; fi
 	@if [ -f $(P)/cartouches/invasion.rom ]; then for v in build/machine/tb 'env SD=build/sd/fat32.img build/machine/tb' 'env SD=build/sd/fat16.img SERIE=1 build/machine/tb' 'env SD=build/sd/fat32.img USB=1 build/machine/tb'; do \
 	  $$v 400 1 $(P)/cartouches/invasion.rom || exit 1; done; else echo "invasion.rom absente, essai de cartouche sauté"; fi
 # programmes animés, image prise en plein mouvement ; les deux exemples se font par « make exemples » dans Phosquale
-ANIMES := $(P)/cartouches/poker.rom $(P)/build/exemples/flotte.rom $(P)/build/exemples/vitrine.rom $(addprefix $(P)/roms/,squale_intro.rom squale_technical_demo.rom vccc2025.rom)
+ANIMES := $(abspath $(P)/../SqPoker/poker.rom) $(P)/build/exemples/flotte.rom $(P)/build/exemples/vitrine.rom $(addprefix $(P)/roms/,squale_intro.rom squale_technical_demo.rom vccc2025.rom)
 test-animes: build/machine/tb
 	@for f in $(filter-out $(wildcard $(ANIMES)),$(ANIMES)); do echo "$$f absente, essai sauté"; done
 	@printf '%s\n' $(wildcard $(ANIMES)) | xargs -r -P 5 -I{} build/machine/tb 600 "" {}

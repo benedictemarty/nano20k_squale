@@ -7,8 +7,8 @@
   squale.py relance             relance
   squale.py texte "MF100"       tape un texte ; \r pour la touche Ret
   squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; F1 menu, F2 fichiers du PC, F7 rembobine ; Ctrl-] pour quitter
-      --dossier DOSSIER         où F2 cherche les fichiers (par défaut, Phosquale à côté de ce projet) ; peut être répété
-      --modem HOTE:PORT         appelle cette adresse quand un programme du Squale prend la ligne ; rien n'est chiffré
+      --dossier DOSSIER         où F2 cherche les fichiers (par défaut, Phosquale, SqPoker et sqminitel à côté de ce projet) ; peut être répété
+      --modem HOTE:PORT         appelle cette adresse quand un programme du Squale prend la ligne ; rien n'est chiffré. F2 puis M : la choisir ou la changer
       --enregistre SORTIE.wav   garde ce que le Squale écrit sur cassette
   squale.py cassette BANDE.wav  donne une cassette ; taper ensuite C ou E dans le moniteur. --rapide : 16 fois plus vite
   squale.py rembobiner
@@ -38,7 +38,8 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 DISQUETTE = os.path.join(ICI, "..", "build", "disquette")
 CASE, CASES, PLACE = 6144, 168, 264       # voir rtl/wd1770.v
 BANDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "bande")
-PHOSQUALE = os.path.join(ICI, "..", "..", "Phosquale")
+DOSSIERS = [os.path.join(ICI, "..", "..", d) for d in ("Phosquale", "SqPoker", "sqminitel/build/sqminitel.rom", "sqminitel/build/sqminitel.wav")]
+SERVEURS = [("MiniPavi", "go.minipavi.fr:516"), ("PAVI 3617", "pavi.3617.fr:3617")]
 GENRES = {".rom": "Cartouches", ".bin": "Cartouches", ".wav": "Cassettes", ".imd": "Disquettes", ".dsk": "Disquettes"}
 FLECHES = {b"A": HAUT, b"B": BAS, b"C": DROITE, b"D": GAUCHE}
 TENUE = 0.6         # un terminal ne dit pas quand une touche est relâchée
@@ -291,6 +292,8 @@ class Modem:
         if lettre == "L":
             self.appel += 1
             self.libre()
+            if valeur and not self.cible:
+                return "Modem : pas de serveur choisi ; raccrocher, puis F2 et M"
             if valeur:
                 threading.Thread(target=self._appelle, args=(self.appel,), daemon=True).start()
                 return "Modem : appel de %s:%d" % self.cible
@@ -432,9 +435,11 @@ def genre(chemin):
 
 
 def trouve(dossiers):
-    """Fichiers à proposer, (genre, chemin) : ceux de chaque dossier et de ses sous-dossiers habituels."""
+    """Fichiers à proposer, (genre, chemin) : ceux de chaque dossier et de ses sous-dossiers habituels, ou fichiers donnés."""
     vus = {}
     for d in dossiers:
+        if os.path.isfile(d) and genre(d):
+            vus.setdefault(os.path.realpath(d), (genre(d), d))
         for sous in ("", "cartouches", "cassettes", "disquettes", "roms", os.path.join("build", "exemples")):
             ici = os.path.join(d, sous) if sous else d
             for nom in sorted(os.listdir(ici), key=str.lower) if os.path.isdir(ici) else ():
@@ -492,7 +497,18 @@ def met_cassette(port, chemin, demande):
     return "Cassette : %s ; E dans le moniteur la charge" % os.path.basename(chemin)
 
 
-def choisit(port, dossiers, demande=input):
+def choisit_serveur(modem, demande):
+    print("\nServeur appelé par le modem : " + ("%s:%d" % modem.cible if modem.cible else "aucun"))
+    for i, (nom, ou) in enumerate(SERVEURS, 1):
+        print("  %2d  %s (%s)" % (i, nom, ou))
+    print("Rien n'est chiffré : ne pas y taper de mot de passe.")
+    r = demande("Numéro, ou HOTE:PORT ; Entrée seule : ne rien changer > ").strip()
+    if r:
+        modem.cible = adresse(SERVEURS[int(r) - 1][1] if r.isdigit() and 1 <= int(r) <= len(SERVEURS) else r)
+    return "Modem : %s:%d" % modem.cible if modem.cible else "Modem : pas de serveur"
+
+
+def choisit(port, dossiers, demande=input, modem=None):
     """Liste des fichiers du PC ; envoie celui qui est choisi. Rend ce qui a été fait."""
     liste, avant = trouve(dossiers), None
     for i, (sorte, chemin) in enumerate(liste, 1):
@@ -502,7 +518,7 @@ def choisit(port, dossiers, demande=input):
         print("  %2d  %s" % (i, os.path.basename(chemin)))
     if not liste:
         print("\nAucun fichier dans " + ", ".join(os.path.normpath(d) for d in dossiers))
-    print("\n   R  retirer la cartouche     S1, S2  sauver la disquette 1 ou 2")
+    print("\n   R  retirer la cartouche     S1, S2  sauver la disquette 1 ou 2" + ("     M  serveur du modem" if modem else ""))
     try:
         r = demande("Numéro, ou chemin d'un fichier ; Entrée seule : annuler > ").strip()
         if not r:
@@ -510,6 +526,8 @@ def choisit(port, dossiers, demande=input):
         if r.lower() == "r":
             port.write(b"\x01E")
             return "Cartouche retirée"
+        if r.lower() == "m" and modem:
+            return choisit_serveur(modem, demande)
         if r.lower() in ("s1", "s2"):
             sauve(port, int(r[1]) - 1)
             return ""
@@ -522,6 +540,8 @@ def choisit(port, dossiers, demande=input):
             if not os.path.isfile(chemin):
                 return chemin + " : fichier absent"
             sorte = genre(chemin)
+        if modem and not modem.cible and os.path.basename(chemin).lower().startswith("sqminitel"):
+            print(choisit_serveur(modem, demande))
         if sorte == "Disquettes":
             return met_disquette(port, chemin, demande)
         if sorte == "Cassettes":
@@ -538,7 +558,7 @@ def choisit(port, dossiers, demande=input):
         return "Échec : %s" % e
 
 
-def clavier(port, appareils=(), dossiers=(PHOSQUALE,)):
+def clavier(port, appareils=(), dossiers=DOSSIERS):
     import termios
     import tty
     fd = sys.stdin.fileno()
@@ -570,7 +590,7 @@ def clavier(port, appareils=(), dossiers=(PHOSQUALE,)):
                     bits = 0
                     termios.tcsetattr(fd, termios.TCSAFLUSH, avant)
                     try:
-                        print(choisit(port, dossiers), flush=True)
+                        print(choisit(port, dossiers, modem=next((a for a in appareils if isinstance(a, Modem)), None)), flush=True)
                     finally:
                         tty.setraw(fd)
                     tampon.clear()
@@ -631,7 +651,7 @@ def main():
         with serial.Serial(o.port, 115200) as port:
             if o.action == "clavier":
                 suivi = Disquettes()
-                clavier(port, [suivi] + ([Modem(cible, port.write)] if cible else []) + ([Enregistreur(o.enregistre)] if o.enregistre else []), o.dossier or [PHOSQUALE])
+                clavier(port, [suivi, Modem(cible, port.write)] + ([Enregistreur(o.enregistre)] if o.enregistre else []), o.dossier or DOSSIERS)
                 for ligne in suivi.rappel():
                     print(ligne)
             elif o.action in ("disquette", "ejecter", "sauver"):
