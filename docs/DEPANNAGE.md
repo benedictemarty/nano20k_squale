@@ -11,6 +11,12 @@ Rencontré pendant la mise au point, sauf mention « prévu ».
 - « Permission denied » sur `/dev/ttyUSB1` (prévu) : ajouter l'utilisateur au groupe `dialout`, puis rouvrir la session.
 - La carte est sur un autre port (prévu) : `python3 tools/squale.py --port /dev/ttyUSB3 relance`. C'est le second des deux ports de la carte.
 
+## L'image est là, mais la carte n'obéit plus au PC
+
+La puce USB de la carte est passée sur sa propre console au lieu de relier le port au Squale. Vu une fois, juste après un `openFPGALoader` ; cause inconnue.
+`python3 -m serial.tools.miniterm /dev/ttyUSB1 115200`, puis Entrée : si `TangNano20K />` répond, taper `choose uart` et Entrée, et quitter par Ctrl-].
+La suite a été essayée par un script, pas avec miniterm.
+
 ## L'écran reste noir
 
 - Le deuxième voyant dit si la machine tourne.

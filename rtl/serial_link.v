@@ -13,6 +13,7 @@
 //   01 'G' adresse (3 octets) longueur (2 octets) : la relit
 //   01 'N' v : bit 0 lecteur, bit 1 disquette présente, bit 2 protégée ; elle est alors dite non modifiée
 //   01 'Z' v : bit 0 lecteur, bit 1 : la dit modifiée ou non
+//   01 'O' : le PC écoute l'imprimante    01 'Q' : il n'écoute plus, elle fait attendre le Squale
 //   01 'J' m1 m2      manettes : bits 0 à 3 droite, gauche, bas, haut ; bit 7 tir
 `default_nettype none
 module serial_link #(parameter SECOND = 27_000_000) (
@@ -39,6 +40,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
     output reg         rewind, fast,
     input  wire        line_taken,
     output reg         carrier, char_valid, hello,
+    output reg         printer,
     output reg         baud,            // rapide
     input  wire        dumping,
     input  wire [1:0]  written,
@@ -120,6 +122,8 @@ module serial_link #(parameter SECOND = 27_000_000) (
                     "U": st <= SPEEDUP;
                     "F": begin st <= ADDR1; get <= 1'b0; end
                     "G": begin st <= ADDR1; get <= 1'b1; end
+                    "O": printer <= 1'b1;
+                    "Q": printer <= 1'b0;
                     "N": st <= INSERT;
                     "Z": st <= MARK;
                     default: ;
@@ -192,7 +196,7 @@ module serial_link #(parameter SECOND = 27_000_000) (
         if (rst) begin
             settle <= 7'd0;
             st <= TEXT; ts <= WAIT; cnt <= 3'd0; unlocked <= 1'b0; wp <= 6'd0; rp <= 6'd0; held <= 64'd0; hmods <= 3'd0; joy1 <= 8'd0; joy2 <= 8'd0;
-            baud <= 1'b0; quiet <= 24'd0; get <= 1'b0; dump <= 1'b0; disk_req <= 1'b0; disk_addr <= 21'd0; disk_din <= 8'd0; present <= 2'd0; protect <= 2'd0; modified <= 2'd0;
+            printer <= 1'b0; baud <= 1'b0; quiet <= 24'd0; get <= 1'b0; dump <= 1'b0; disk_req <= 1'b0; disk_addr <= 21'd0; disk_din <= 8'd0; present <= 2'd0; protect <= 2'd0; modified <= 2'd0;
             halt <= 1'b0; cart_present <= 1'b0; cart_last <= 16'd0; idle <= 25'd0; ch <= 7'd0; waddr <= 21'd0; tsize <= 21'd0; tape_size <= 21'd0; fast <= 1'b0; carrier <= 1'b0; cart_we <= 1'b0; tape_we <= 1'b0; {rewind, char_valid, hello} <= 3'd0;
         end
     end

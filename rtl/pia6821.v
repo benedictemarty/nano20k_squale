@@ -11,12 +11,14 @@ module pia6821 (
     input  wire [7:0] pa_in, pb_in,
     output wire [7:0] pa, pb,       // état des broches
     input  wire       ca1, cb1,
-    output wire       ca2, cb2
+    output wire       ca2, cb2,
+    output wire       b_out         // tout le port B en sortie
 );
     reg [7:0] ora, ddra, orb, ddrb;
     reg [5:0] cra, crb;
     reg       fa, fb, ca1_d, cb1_d, lowa, lowb;
     assign pa = (ora & ddra) | (pa_in & ~ddra);
+    assign b_out = &ddrb;
     assign pb = (orb & ddrb) | (pb_in & ~ddrb);
     // bits 5 à 3 de la commande : 11x niveau, 10x descente après un accès, 0xx entrée
     assign ca2 = !cra[5] || (cra[4] ? cra[3] : !lowa);

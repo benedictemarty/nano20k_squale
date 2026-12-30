@@ -303,6 +303,26 @@ class Fichiers(unittest.TestCase):
         self.assertIn("Disquette 1", self.choisit(c, "4", "1", "J")[0])
         self.assertEqual(c.modifiees, 0)
 
+    def test_imprimante(self):
+        """Texte : fins de ligne, ajout, rien sans impression ; pages : un PNG ; fichier impossible : dit une fois."""
+        def imprime(chemin, octets):
+            p = squale.Imprimante(chemin)
+            dits = [p.message("O", v, 0) for v in octets]
+            p.message("W", 65, 0)
+            p.ferme()
+            return [d for d in dits if d]
+        txt, png = self.d.name + "/papier.txt", self.d.name + "/page.png"
+        self.assertEqual(imprime(txt, b""), [])
+        self.assertFalse(os.path.exists(txt))
+        self.assertEqual(len(imprime(txt, b"UN\r\n\0DEUX\r")), 1)
+        imprime(txt, b"TROIS\n\n")
+        with open(txt, "rb") as f:
+            self.assertEqual(f.read(), b"UN\nDEUX\nTROIS\n\n")
+        self.assertIn("page-001.png", imprime(png, b"BONJOUR\r\n")[0])
+        with open(self.d.name + "/page-001.png", "rb") as f:
+            self.assertEqual(f.read(4), b"\x89PNG")
+        self.assertIn("impossible", "".join(imprime(self.d.name, b"ab")))
+
     def test_f2(self):
         """Dans un vrai terminal : F2, un numéro, puis de nouveau la frappe."""
         import threading
@@ -329,6 +349,7 @@ class Fichiers(unittest.TestCase):
             sys.stdin = avant
         self.assertIn("Cartouche : b.rom", s.getvalue())
         utiles = [e for e in ecrits if e[:2] not in (b"\x01J", b"\x01I")]
+        self.assertEqual([e for e in ecrits if e == b"\x01I\x01O"], [b"\x01I\x01O"] * 3)          # rebranchée après chaque F2
         self.assertEqual(utiles, [b"a", b"\x01C\x09\x00" + b"x" * 9, b"b", b"c"])
 
 

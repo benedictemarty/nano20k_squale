@@ -6,7 +6,7 @@
                     27 MHz pour tout ; une image = 864 x 624 périodes = 312 lignes du Squale
   PC ── série ──► uart_rx ► serial_link ─┬─ touches, manettes ─► squale_board ◄─ bus ─► cpu6809
                                          ├─ cartouche, bande, disquettes ─► sdram32 (8 Mio)
-  PC ◄─ série ─── uplink ◄───────────────┴─ état, modem, cassette, disquettes relues
+  PC ◄─ série ─── uplink ◄───────────────┴─ état, modem, cassette, imprimante, disquettes relues
   clavier USB ──► usb_hid_host ► usb_input ─► touches, manette, menu
   micro-SD ─────► sd_reader ► sd_cart ─► cartouche en SDRAM, noms pour le menu
   squale_board : ef9365 + squale_video, pia6821 (3), ay8910, acia6850, wd1770, moniteurs
@@ -62,6 +62,10 @@ La cartouche n'est pas dans l'espace du 6809 : elle se lit octet par octet à tr
 - `tools/testram.py` fabrique une cartouche qui contrôle la mémoire.
 - `tests/tb_*.cpp` : un banc Verilator par circuit, avec le circuit de Phosquale à côté. `tests/tb_core.cpp` : la machine entière, avec des modèles de SDRAM, de carte SD et de clavier USB.
 - `tests/charset_hex.c` et `tests/menu_hex.c` préparent les caractères et les textes du menu.
+
+L'imprimante est sur le port B du PIA de la cartouche : octet pris à la descente de CB2, acquitté par CB1 une fois parti vers le PC, 100 µs au plus tôt.
+Tant que le PC n'écoute pas, l'octet est gardé et le programme attend. À l'allumage de l'imprimante et à chaque relance, un acquittement seul : SQMON V2R1 l'attend avant son premier caractère.
+Cet acquittement à la relance est supposé ; Phosquale ne le fait qu'au branchement.
 
 Le protocole série est décrit en tête de `rtl/serial_link.v` et de `rtl/uplink.v`, le format des disquettes en mémoire en tête de `rtl/wd1770.v`, celui des bandes en tête de `rtl/line.v`.
 Les choix et leurs raisons sont dans [adr](adr).

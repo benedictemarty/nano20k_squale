@@ -36,6 +36,10 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     output wire        rts, opened, reading, sent,
     output wire [7:0]  sent_data,
     output wire        tape_mode, line_taken,
+    // imprimante : octet au front descendant de CB2, acquitté par CB1
+    output reg         prn,
+    output wire [7:0]  prn_data,
+    input  wire        prn_ack,
     // disquettes
     input  wire        por,
     input  wire [1:0]  present, protect,
@@ -83,11 +87,15 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     integer i;
     always @* for (i = 0; i < 8; i = i + 1) sense[i] = !(|(keys[8*i +: 8] & ~lines));
     pia6821 u75 (.clk(clk), .rst(rst), .en(cycle), .cs(bus_en && cs[4] && bus_addr[2]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(kbd_q),
-                 .pa_in(8'hFF), .pb_in(sense), .pa(lines), .pb(kpb), .ca1(1'b0), .cb1(1'b0), .ca2(kca2), .cb2(cart_rst));
+                 .pa_in(8'hFF), .pb_in(sense), .pa(lines), .pb(kpb), .ca1(1'b0), .cb1(1'b0), .ca2(kca2), .cb2(cart_rst),
+                 /* verilator lint_off PINCONNECTEMPTY */ .b_out() /* verilator lint_on PINCONNECTEMPTY */);
 
-    // U72 et compteurs U73, U74 : cartouche
+    // U72 et compteurs U73, U74 : cartouche sur le port A, imprimante sur le port B
     wire [7:0]  cart_pia_q, cpa, prt;
-    wire        cart_ck, strobe;
+    wire        cart_ck, strobe, prt_out;
+    reg         strobe_d;
+    assign prn_data = prt;
+    always @(posedge clk) begin strobe_d <= rst || strobe; prn <= !rst && strobe_d && !strobe && prt_out; end
     reg  [15:0] cart_addr;
     reg         cart_ck_d;
     always @(posedge clk) begin
@@ -99,7 +107,7 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
         end
     end
     pia6821 u72 (.clk(clk), .rst(rst), .en(cycle), .cs(bus_en && cs[4] && bus_addr[3]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(cart_pia_q),
-                 .pa_in(cart_present ? cart_q : 8'hFF)                        /* sinon lignes au niveau haut */, .pb_in(8'hFF), .pa(cpa), .pb(prt), .ca1(1'b0), .cb1(1'b0), .ca2(cart_ck), .cb2(strobe));
+                 .pa_in(cart_present ? cart_q : 8'hFF)                        /* sinon lignes au niveau haut */, .pb_in(8'hFF), .pa(cpa), .pb(prt), .ca1(1'b0), .cb1(!prn_ack), .ca2(cart_ck), .cb2(strobe), .b_out(prt_out));
 
     // ACIA : l'ouverture est la première écriture de réglage qui suit une réinitialisation
     wire [7:0] acia_q;
@@ -118,7 +126,7 @@ module squale_board #(parameter CHARSET = "build/charset.hex", ROM = "build/moni
     wire       fd = bus_addr[15:4] == 12'hF08 && fitted;
     wire [7:0] fdc_q, fpia_q, fport;                             // port B : lecteurs 3 à 0, face, simple densité
     pia6821 fpia (.clk(clk), .rst(rst), .en(cycle), .cs(bus_en && fd && bus_addr[3]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(fpia_q),
-                  /* verilator lint_off PINCONNECTEMPTY */ .pa(), .ca2(), .cb2(), /* verilator lint_on PINCONNECTEMPTY */
+                  /* verilator lint_off PINCONNECTEMPTY */ .pa(), .ca2(), .cb2(), .b_out(), /* verilator lint_on PINCONNECTEMPTY */
                   .pa_in(8'hFF), .pb_in(8'hFF), .pb(fport), .ca1(1'b0), .cb1(1'b0));
     wd1770 fdc (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .cs(bus_en && fd && !bus_addr[3]), .we(bus_we), .rs(bus_addr[1:0]), .din(bus_din), .dout(fdc_q),
                 .selected(fport[3:0] != 4'd0), .drive(fport[3] ? 2'd0 : fport[2] ? 2'd1 : fport[1] ? 2'd2 : 2'd3), .side(fport[4]), .dd(!fport[5]),

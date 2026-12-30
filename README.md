@@ -12,21 +12,21 @@ La machine est écrite en Verilog et comparée, point par point et cycle par cyc
 
 Images prises sur la sortie HDMI d'une vraie carte.
 
-**Version 0.9.1.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local.
+**Version 0.10.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local et MiniPavi.
 Essayé **en simulation seulement** : carte micro-SD, clavier et manette USB, haut-parleur.
 
 | Fait | Absent |
 |---|---|
-| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, disquettes et modem sans PC |
-| moniteur d'origine et SQLMON, au choix dans le menu | crayon lumineux, imprimante |
+| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, disquettes, modem et imprimante sans PC |
+| moniteur d'origine et SQLMON, au choix dans le menu | crayon lumineux, manette 2 |
 | cartouches jusqu'à 64 Kio, par le PC ou sur micro-SD | instantanés |
-| cassette en lecture et écriture, modem, par le PC | |
+| cassette en lecture et écriture, modem, imprimante, par le PC | |
 | deux lecteurs de disquettes (WD1770), images `.imd` et `.dsk` envoyées par le PC | |
 | clavier ou manette USB, sur une prise à ajouter | |
 | image HDMI 576p, son par HDMI et sur la prise haut-parleur | |
 
 - [Démarrer](#démarrer)
-- [Utiliser](#utiliser) : [menu](#menu-à-lécran), [depuis le PC](#depuis-le-pc), [cassettes](#cassettes), [disquettes](#disquettes), [modem](#modem), [micro-SD](#cartouches-sur-micro-sd), [clavier USB](#clavier-ou-manette-usb)
+- [Utiliser](#utiliser) : [menu](#menu-à-lécran), [depuis le PC](#depuis-le-pc), [cassettes](#cassettes), [disquettes](#disquettes), [modem](#modem), [imprimante](#imprimante), [micro-SD](#cartouches-sur-micro-sd), [clavier USB](#clavier-ou-manette-usb)
 - [Essais](#essais)
 - [Dépannage](docs/DEPANNAGE.md), [architecture](docs/ARCHITECTURE.md), [matériel](docs/MATERIEL.md), [résultats des essais](docs/ESSAIS.md), [plan](docs/AGILE_PLAN.md), [décisions](docs/adr)
 
@@ -157,6 +157,18 @@ python3 tools/squale.py clavier --modem HOTE:PORT
 
 La carte n'a pas d'accès au réseau : le PC appelle pour elle, quand un programme du Squale prend la ligne. 1 200 bauds en réception, 75 en émission.
 **Rien n'est chiffré** : ne pas y taper de mot de passe.
+
+### Imprimante
+
+Elle est branchée tant que `squale.py clavier` est ouvert. Ce que le Squale imprime (`PLIST` en SBASIC, `P,CAT` sous FLEX) arrive dans
+`squale-imprimante-DATE.txt`, dans le dossier où l'outil a été lancé ; le fichier n'est créé qu'au premier caractère.
+
+```sh
+python3 tools/squale.py clavier --imprimante listing.txt    # ajouté au fichier
+python3 tools/squale.py clavier --imprimante page.png       # pages d'une Epson FX-80 : page-001.png...
+```
+
+Outil fermé, ou pendant F2, un programme qui imprime attend, comme devant une imprimante éteinte ; il reprend ensuite.
 
 ### Cartouches sur micro-SD
 

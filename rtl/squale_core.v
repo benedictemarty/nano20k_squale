@@ -64,7 +64,8 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     assign rx_seen = rx_valid;
     uart_rx #(.DIV(BAUD_DIV), .FAST_DIV(FAST_DIV)) uart (.clk(clk), .rst(por), .fast(baud), .rx(rx), .data(rx_data), .valid(rx_valid));
 
-    wire        baud, dumping, dump;
+    wire        baud, dumping, dump, printer, prn, prn_ack;
+    wire [7:0]  prn_data;
     wire [15:0] dump_len;
     wire [1:0]  present, protect, modified, written, disk_req, disk_we, disk_ok;
     wire [20:0] disk_addr0, pc_waddr, pc_raddr;
@@ -121,7 +122,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
                       .keys(keys), .mods(mods), .joy1(joy1), .joy2(joy2), .halt(halt),
                       .cart_present(cart_present), .cart_last(cart_last), .cart_we(cart_we), .cart_waddr(cart_waddr), .cart_wdata(cart_wdata),
                       .tape_we(tape_we), .tape_size(tape_size), .rewind(rewind), .fast(fast), .line_taken(line_taken), .carrier(carrier), .char_valid(char_valid), .hello(hello),
-                      .baud(baud), .dumping(dumping), .written(written), .present(present), .protect(protect), .modified(modified),
+                      .printer(printer), .baud(baud), .dumping(dumping), .written(written), .present(present), .protect(protect), .modified(modified),
                       .disk_req(pc_write), .disk_addr(pc_waddr), .disk_din(disk_din1), .disk_ok(disk_ok[1] && pc_write), .dump(dump), .dump_len(dump_len));
 
     line line (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .size(tape_size), .rewind(rewind || m_rewind), .fast(fast), .playing(tape_on), .want(tape_rd), .addr(tape_addr),
@@ -134,7 +135,8 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     uplink #(.DIV(BAUD_DIV), .FAST_DIV(FAST_DIV)) up (.fast(baud), .disks({present, modified}), .dump(dump), .dump_addr(pc_waddr), .dump_len(dump_len), .dumping(dumping),
                .mreq(pc_read), .maddr(pc_raddr), .mack(disk_ok[1] && !pc_write), .mq(disk_q),
                .clk(clk), .rst(por), .hello(hello), .taken(line_taken), .recording(recording),
-               .sent(sent && (tape_mode ? recording : carrier && rts)), .tape(tape_mode), .data(sent_data), .ack(char_taken), .tx(tx));
+               .sent(sent && (tape_mode ? recording : carrier && rts)), .tape(tape_mode), .data(sent_data), .ack(char_taken), .tx(tx),
+               .run(run), .cycle(cycle), .printer(printer), .prn(prn), .prn_data(prn_data), .prn_ack(prn_ack));
 
     sdram32 #(.INIT(SDRAM_INIT)) sdram (.clk(clk), .rst(por), .cyc(cycle), .ready(sd_ready),
         .cpu_en(run && cvma && is_ram), .cpu_we(cwe), .cpu_addr(caddr), .cpu_din(cdout), .cpu_q(ram_q),
@@ -155,7 +157,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
         .cart_present(cart_present), .cart_last(cart_last), .cart_offset(cart_offset), .cart_q(cart_q), .cycle(cycle), .sound(sound),
         .pclk(clk), .px(px), .py(py), .pixel(pixel), .blank(blank), .led(k7_led),
         .rxd(rxd), .dcd(dcd), .rx_fast(fast && tape_on), .rts(rts), .opened(opened), .reading(reading), .sent(sent), .sent_data(sent_data),
-        .tape_mode(tape_mode), .line_taken(line_taken),
+        .tape_mode(tape_mode), .line_taken(line_taken), .prn(prn), .prn_data(prn_data), .prn_ack(prn_ack),
         .por(por), .present(present), .protect(protect), .written(written), .disk_on(disk_on),
         .disk_req(disk_req[0]), .disk_we(disk_we[0]), .disk_addr(disk_addr0), .disk_din(disk_din0), .disk_ok(disk_ok[0]), .disk_q(disk_q));
 

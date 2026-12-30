@@ -36,7 +36,7 @@ FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
 .PHONY: all tests lint test-cpu test-ef test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes demos prog flash clean FORCE
-all: build/nano20k_squale.fs build/bande build/disquette
+all: build/nano20k_squale.fs build/bande build/disquette build/imprimante
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
 	@mkdir -p $(@D)
@@ -106,6 +106,12 @@ build/bande: tools/bande.c tools/bande.h build/core/storage/tape.o
 	$(CC) $(CFLAGS) -Itools -o $@ tools/bande.c build/core/storage/tape.o -lm
 build/disquette: tools/disquette.c tools/disquette.h build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
 	$(CC) $(CFLAGS) -Itools -o $@ $(filter %.c %.o,$^)
+build/imprimante: tools/imprimante.c $(PCORE)
+	$(CC) $(CFLAGS) -o $@ $(filter %.c %.o,$^) -lm -lpthread
+$(P)/build/dos/asmram:
+	$(MAKE) -C $(P) build/dos/asmram
+build/imprime.rom: tests/imprime.asm $(P)/build/dos/asmram
+	$(P)/build/dos/asmram $< $@ -r C100 C1FF -z imprime C100 C1FF
 build/bref.wav: $(P)/tools/cassette.c build/core/storage/tape.o
 	$(CC) $(CFLAGS) -o build/cassette $(P)/tools/cassette.c build/core/storage/tape.o -lm
 	python3 -c "open('build/bref.bin','wb').write(bytes(i*7&255 for i in range(128)))"
@@ -143,9 +149,9 @@ test-sd: build/tsd/tb build/sd/fait
 	build/tsd/tb build/sd
 test-usb: build/usb/tb
 	build/usb/tb
-test-outil: build/bande build/disquette
+test-outil: build/bande build/disquette build/imprimante
 	python3 tests/test_outil.py
-test-machine: build/bref.wav build/machine/tb build/sd/fait
+test-machine: build/bref.wav build/imprime.rom build/machine/tb build/sd/fait
 	build/machine/tb 200 ""
 	SD=build/sd/coupe.img ABIME=1 build/machine/tb 1 ""
 	build/machine/tb 500 mf100
@@ -154,6 +160,10 @@ test-machine: build/bref.wav build/machine/tb build/sd/fait
 	BANDE=build/bref.wav RAPIDE=1 TARD=600:m3000 build/machine/tb 780 c
 	AUTRE=1 build/machine/tb 400 ""
 	@if [ -f $(P)/cartouches/invasion.rom ]; then MUET=1 build/machine/tb 400 1 $(P)/cartouches/invasion.rom; fi
+	IMPRIME=0 build/machine/tb 450 "" build/imprime.rom
+	IMPRIME=300 build/machine/tb 450 "" build/imprime.rom
+	IMPRIME=-1 build/machine/tb 450 "" build/imprime.rom
+	IMPRIME=0 AUTRE=1 build/machine/tb 450 "" build/imprime.rom
 	ENREGISTRE=1 build/machine/tb 700 sf100f130f100
 	@if [ -f $(P)/cartouches/terminal.rom ]; then MODEM="BONJOUR LE SQUALE" TARD=400:salut build/machine/tb 700 n $(P)/cartouches/terminal.rom; else echo "terminal.rom absente, essai du modem sauté"; fi
 	@f=$(abspath $(P)/../sqminitel/build/sqminitel.rom); if [ -f $$f ]; then MODEM="BONJOUR LE SQUALE" TARD=450:salut build/machine/tb 800 1 $$f; else echo "$$f absente, essai sauté"; fi

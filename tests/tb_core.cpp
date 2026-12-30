@@ -4,6 +4,7 @@
 // Avec SD=image dans l'environnement, la cartouche doit y être le premier fichier : elle est choisie dans le menu, par S2 ou, si SERIE=1, par le port série.
 // BANDE=x.wav : cassette, donnée aux deux ; RAPIDE=1 : 16 fois plus vite pour la carte. TARD="image:touches|image:touches" : autres frappes, / pour Ret.
 // ENREGISTRE=1 : compare ce que les deux écrivent sur cassette. MODEM=texte : un serveur ouvert ici répond aux deux ; rien ne sort de l'ordinateur.
+// IMPRIME=image : imprimante branchée à cette image sur la carte, dès le départ dans Phosquale ; les deux impriment le même texte. -1 : avant une relance.
 // DISQUE=x.imd ou .dsk : disquette donnée aux deux, jamais réécrite ici ; son contenu est comparé à la fin. DISQUE2 : second lecteur.
 // AUTRE=1 : second moniteur, pris dans le menu. MUET=1 : volume mis à 0 dans le menu, puis relance ; aucun son ne doit sortir.
 // Avec USB=1, le menu et les touches passent par un clavier USB.
@@ -281,7 +282,17 @@ int main(int argc, char **argv)
         if (bind(server, (sockaddr *)&a, l) || listen(server, 1) || getsockname(server, (sockaddr *)&a, &l)) return 1;
         squale_plug_modem(ref.get(), modem_open(("127.0.0.1:" + std::to_string(ntohs(a.sin_port))).c_str()));
     }
+    const char *paper = getenv("IMPRIME");
+    if (paper && atoi(paper) < 0) {                          // déjà branchée quand la machine repart
+        order({1, 'O'}); order({1, 'R'}); squale_reset(ref.get());
+        while (!top.running) clock_();
+    }
+    if (paper) { remove("build/imprime.txt"); squale_plug_printer(ref.get(), printer_open(PRN_TEXT, "build/imprime.txt")); }
     for (int f = 0; f < count; f++) {
+        if (paper && f == atoi(paper)) {
+            for (auto [k, v] : mail) if (k == 'O') fail("imprimé sans que le PC écoute");
+            send(1); send('O');
+        }
         if (late && f == atoi(late)) {
             const char *a = strchr(late, ':') + 1, *z = strchr(a, '|');
             std::string s(a, z ? (size_t)(z - a) : strlen(a));
@@ -349,6 +360,14 @@ int main(int argc, char **argv)
         for (auto [k, v] : mail) { if (k == 'W') b.push_back(v); if (k == 'R') (v ? open : closed)++; }
         printf("   enregistrés : %zu octets, Phosquale %zu\n", b.size(), a.size());
         if (a != b || open != 1 || closed != 1) fail("enregistrement différent");
+    }
+    if (paper) {
+        squale_plug_printer(ref.get(), nullptr);
+        std::string a, b; char last = 0;
+        for (auto [k, v] : mail) if (k == 'O' && v) { if (v != 10 || last != 13) a += v == 13 ? '\n' : (char)v; last = (char)v; }
+        if (FILE *g = fopen("build/imprime.txt", "rb")) { for (int c; (c = fgetc(g)) != EOF; ) b += (char)c; fclose(g); }
+        printf("   imprimé : %zu caractères, Phosquale %zu\n", a.size(), b.size());
+        if (a != b || a.empty()) fail("impression différente");
     }
     if (text) { printf("   émis par modem : « %s », Phosquale « %s »\n", typed.c_str(), typed_ref.c_str()); if (typed != typed_ref || typed.empty()) fail("émission du modem différente"); if (told != strlen(text)) fail("texte du modem incomplet"); }
     for (int d = 0; d < 2; d++) if (ref->fdc.disk[d]) check_disk(ref.get(), d);

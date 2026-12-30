@@ -11,3 +11,4 @@
 0.8.1  2026-12-30  Construction avec Phosquale 0.37.0, caractères libres à défaut de ceux d'origine
 0.9.0  2026-12-30  squale.py clavier : F2, choix des cartouches, cassettes et disquettes du PC
 0.9.1  2026-12-30  SQMINITEL et SqPoker dans F2, choix du serveur du modem
+0.10.0  2026-12-30  Imprimante : texte ou pages d’Epson sur le PC

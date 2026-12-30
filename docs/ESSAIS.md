@@ -1,4 +1,4 @@
-# Essais, version 0.9.1
+# Essais, version 0.10.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -16,6 +16,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Menu, version 0.7.0, chargement provisoire, commandé par le port série | s'ouvre, se ferme seul après 20 s, relance ; SQLMON puis SQMON choisis ; volume mesuré par HDMI : 6,1 dB de moins à 50 % qu'à 100 %, moyenne de -74 dB à 0 % |
 | EF9365 et affichage, version 0.8.0, chargement provisoire | exemples `vitrine` et `flotte`, Squale Intro, menu, SQLMON 2026.8 : images bonnes |
 | Poker de Phosquale 0.37.0, en cartouche, version 0.8.0 | titre, table, mise et donne |
+| Imprimante, 0.10.0 (circuit chargé en mémoire volatile) | 69 caractères de `tests/imprime.asm` reçus sans faute ; `PLIST` de SBASIC 2.37 en texte et en page d'Epson |
 | Terminal Minitel, choisi par F2, outil 0.9.1, carte 0.8.0 | page d'accueil de MiniPavi, le vrai serveur, reçue et affichée |
 | Choix des fichiers du PC par F2, outil 0.9.0, carte 0.8.0 | essayé par l'utilisateur, qui le dit bon |
 | Boutons S1 et S2, version 0.7.0 | essayés par l'utilisateur, qui les dit bons : menu, choix d'une ligne, volume, fermeture seule, relance |
@@ -41,6 +42,7 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 |---|---|
 | 6809 contre celui de Phosquale : registres, écritures, durée | 3 000 000 instructions au hasard, 0 écart |
 | EF9365 contre celui de Phosquale 0.33.0, à la période près : mémoire, registres, durées, arrêts en plein tracé avec changement de réglages | 20 000 commandes, 11 469 arrêts, 0 écart |
+| Imprimante (`tests/imprime.asm`), deux moniteurs, branchée avant, après, ou machine relancée | 69 caractères, les mêmes que Phosquale ; écran identique |
 | SYNC, CWAI, NMI avant et après LDS | conformes à la fiche ; CWAI n'est pas comparé à Phosquale |
 | Son de l'AY contre Phosquale | 2 100 000 pas, 0 écart |
 | ACIA 6850 contre celle de Phosquale | 60 000 000 cycles, 0 écart |

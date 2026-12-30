@@ -9,6 +9,8 @@
   squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; F1 menu, F2 fichiers du PC, F7 rembobine ; Ctrl-] pour quitter
       --dossier DOSSIER         où F2 cherche les fichiers (par défaut, Phosquale, SqPoker et sqminitel à côté de ce projet) ; peut être répété
       --modem HOTE:PORT         appelle cette adresse quand un programme du Squale prend la ligne ; rien n'est chiffré. F2 puis M : la choisir ou la changer
+      --imprimante FICHIER      ce que le Squale imprime : texte, ajouté au fichier, ou pages d'une Epson si le nom finit par .png
+                                (par défaut, squale-imprimante-DATE.txt, créé au premier caractère)
       --enregistre SORTIE.wav   garde ce que le Squale écrit sur cassette
   squale.py cassette BANDE.wav  donne une cassette ; taper ensuite C ou E dans le moniteur. --rapide : 16 fois plus vite
   squale.py rembobiner
@@ -21,6 +23,7 @@ import array
 import math
 import os
 import select
+import signal
 import socket
 import subprocess
 import sys
@@ -37,6 +40,7 @@ F7 = b"\x1b[18~"
 ICI = os.path.dirname(os.path.abspath(__file__))
 DISQUETTE = os.path.join(ICI, "..", "build", "disquette")
 CASE, CASES, PLACE = 6144, 168, 264       # voir rtl/wd1770.v
+IMPRIMANTE = os.path.join(ICI, "..", "build", "imprimante")
 BANDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "bande")
 DOSSIERS = [os.path.join(ICI, "..", "..", d) for d in ("Phosquale", "SqPoker", "sqminitel/build/sqminitel.rom", "sqminitel/build/sqminitel.wav")]
 SERVEURS = [("MiniPavi", "go.minipavi.fr:516"), ("PAVI 3617", "pavi.3617.fr:3617")]
@@ -355,6 +359,51 @@ class Modem:
         return dit
 
 
+class Imprimante:
+    """Papier : un fichier de texte, ou des pages d'Epson dessinées par build/imprimante. Rien n'est créé avant le premier octet."""
+
+    def __init__(self, chemin=None):
+        self.chemin, self.sortie, self.avant, self.cassee, self.outil = chemin, None, 0, False, None
+
+    def _ouvre(self):
+        if not self.chemin:
+            self.chemin = time.strftime("squale-imprimante-%Y%m%d-%H%M%S.txt")
+        if self.chemin.lower().endswith(".png"):
+            if not os.path.exists(IMPRIMANTE):
+                raise OSError("build/imprimante manque : make build/imprimante")
+            self.outil = subprocess.Popen([IMPRIMANTE, self.chemin], stdin=subprocess.PIPE, bufsize=0, start_new_session=True)
+            self.sortie = self.outil.stdin
+            return "Imprimante : pages %s-001.png et suivantes, une seconde après l'arrêt" % self.chemin[:-4]
+        self.sortie = open(self.chemin, "ab", buffering=0)
+        return "Imprimante : " + os.path.abspath(self.chemin)
+
+    def message(self, lettre, valeur, maintenant):
+        if lettre != "O" or self.cassee:
+            return None
+        dit = None
+        try:
+            if not self.sortie:
+                dit = self._ouvre()
+            if self.outil:
+                self.sortie.write(bytes([valeur]))
+            elif valeur and not (valeur == 10 and self.avant == 13):         # RC, ou RC et LF : fin de ligne
+                self.sortie.write(b"\n" if valeur == 13 else bytes([valeur]))
+            self.avant = valeur or self.avant
+        except OSError as e:
+            self.cassee = True
+            dit = "Imprimante : écriture impossible, la suite est perdue (%s)" % e
+        return dit
+
+    def ferme(self):
+        if self.sortie:
+            try:
+                self.sortie.close()
+            except OSError:
+                pass
+        if self.outil:
+            self.outil.wait(10)
+
+
 class Disquettes:
     """Retient ce que la carte dit des disquettes, pour le rappeler en quittant."""
 
@@ -565,8 +614,25 @@ def clavier(port, appareils=(), dossiers=DOSSIERS):
     avant = termios.tcgetattr(fd)
     print("Ctrl-] pour quitter ; flèches et Tab : manette 1 ; F1 : menu, Ret choisit, Échap ferme ; F2 : fichiers du PC", flush=True)
     bits, fin, tampon = 0, 0.0, bytearray()
+
+    def ecoute(port, delai):
+        """Transmet les messages de la carte ; rend ce qu'il faut afficher."""
+        nonlocal tampon
+        dits, limite = [], time.monotonic() + delai
+        while True:
+            pret = select.select([port.fileno()], [], [], max(0, limite - time.monotonic()))[0]
+            if pret:
+                tampon += port.read(port.in_waiting or 1)
+                dits += [a.message(k, v, time.monotonic()) for k, v in separe(tampon) for a in appareils]
+            if not pret or time.monotonic() > limite:
+                return [d for d in dits if d]
+
+    def coupe(numero, cadre):
+        raise SystemExit(1)                      # fenêtre fermée : l'imprimante est débranchée proprement
+    for s in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(s, coupe)
     port.reset_input_buffer()
-    port.write(b"\x01I")                         # état de la ligne et de la cassette
+    port.write(b"\x01I\x01O")                    # état de la ligne et de la cassette ; imprimante branchée
     try:
         tty.setraw(fd)
         while True:
@@ -586,8 +652,10 @@ def clavier(port, appareils=(), dossiers=DOSSIERS):
                     if any(getattr(a, "prise", None) or getattr(a, "ouvert", False) for a in appareils):
                         print("Fichiers : attendre la fin de l'appel ou de l'enregistrement\r", flush=True)
                         continue
-                    port.write(trame_manettes(0))
+                    port.write(trame_manettes(0) + b"\x01Q")       # le Squale garde le caractère suivant
                     bits = 0
+                    for d in ecoute(port, 0.05):
+                        print(d + "\r", flush=True)
                     termios.tcsetattr(fd, termios.TCSAFLUSH, avant)
                     try:
                         print(choisit(port, dossiers, modem=next((a for a in appareils if isinstance(a, Modem)), None)), flush=True)
@@ -595,7 +663,7 @@ def clavier(port, appareils=(), dossiers=DOSSIERS):
                         tty.setraw(fd)
                     tampon.clear()
                     port.reset_input_buffer()
-                    port.write(b"\x01I")
+                    port.write(b"\x01I\x01O")
                     continue
                 texte, neufs, quitter = lire_frappe(frappe)
                 if quitter:
@@ -611,9 +679,13 @@ def clavier(port, appareils=(), dossiers=DOSSIERS):
                 bits = 0
                 port.write(trame_manettes(0))
     finally:
-        port.write(trame_manettes(0) + b"\x01P\x00")
+        port.write(trame_manettes(0) + b"\x01P\x00\x01Q")
+        dits = ecoute(port, 0.05)
+        for a in appareils:
+            if isinstance(a, Imprimante):
+                a.ferme()
         termios.tcsetattr(fd, termios.TCSADRAIN, avant)
-        print()
+        print("\n" + "".join(d + "\n" for d in dits), end="")
 
 
 def main():
@@ -626,6 +698,7 @@ def main():
     a.add_argument("--rapide", action="store_true")
     a.add_argument("--dossier", action="append", metavar="DOSSIER")
     a.add_argument("--modem", metavar="HOTE:PORT")
+    a.add_argument("--imprimante", metavar="FICHIER")
     a.add_argument("--enregistre", metavar="SORTIE.wav")
     a.add_argument("valeur", nargs="?")
     o = a.parse_args()
@@ -651,7 +724,7 @@ def main():
         with serial.Serial(o.port, 115200) as port:
             if o.action == "clavier":
                 suivi = Disquettes()
-                clavier(port, [suivi, Modem(cible, port.write)] + ([Enregistreur(o.enregistre)] if o.enregistre else []), o.dossier or DOSSIERS)
+                clavier(port, [suivi, Modem(cible, port.write), Imprimante(o.imprimante)] + ([Enregistreur(o.enregistre)] if o.enregistre else []), o.dossier or DOSSIERS)
                 for ligne in suivi.rappel():
                     print(ligne)
             elif o.action in ("disquette", "ejecter", "sauver"):
