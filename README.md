@@ -177,7 +177,7 @@ Outil fermé, ou pendant F2, un programme qui imprime attend, comme devant une i
 Essayé avec une vraie carte de 16 Go en FAT32. Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16 ;
 exFAT, fréquent au-delà de 32 Go, n'est pas lu. Les noms sont montrés jusqu'à 32 lettres (avant la 0.11.0 : seulement les noms courts, 8 + 3 lettres), et 63 fichiers au plus.
 
-À partir de la 0.11.0, essayé en simulation seulement : les disquettes `.imd` y sont lues telles quelles et se choisissent dans le [menu](#menu-à-lécran), 63 au plus aussi.
+À partir de la 0.11.0, essayé avec la même carte : les disquettes `.imd` y sont lues telles quelles et se choisissent dans le [menu](#menu-à-lécran), 63 au plus aussi.
 Rien n'est écrit sur la micro-SD : ce que le Squale écrit reste dans la carte jusqu'à `squale.py sauver`. Les `.dsk` ne sont pas lus ; `squale.py` sait les envoyer.
 
 ### Clavier ou manette USB

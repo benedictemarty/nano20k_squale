@@ -1,6 +1,6 @@
 # ADR 0010 : disquettes sur micro-SD
 
-Accepté, 2026-12-31. Fait et essayé en simulation ; essai sur la vraie carte à faire.
+Accepté, 2026-12-31. Fait, essayé en simulation et sur la vraie carte.
 
 - **Fichiers `.imd` lus tels quels**, sans préparation par le PC. Le format se lit d'un bout à l'autre : `rtl/imd.v` range chaque secteur à mesure dans la case de sa piste, au format de `rtl/wd1770.v`, sans garder de piste en mémoire interne.
 - **Mêmes refus que Phosquale**, plus celui de `tools/disquette.h` : une piste de plus de 5 880 octets utiles ne tient pas dans sa case. Une piste décrite deux fois est refusée si l'une des deux déborde ; l'outil du PC ne regarde que la seconde.

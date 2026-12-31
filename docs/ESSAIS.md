@@ -27,7 +27,8 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Écriture en mémoire permanente, version 0.10.0, le 2026-12-31 | relue et vérifiée ; la carte redémarre dessus : moniteur, menu |
 | Bagman 0.11.0 et TheHead 0.68.0 en disquette, version 0.10.0 | écran titre de Bagman ; première page de TheHead, dessin compris |
 | SQMINITEL après une mémoire remplie de FF, version 0.10.0 | 0.13.0 : écran brouillé ; 0.13.1 : menu juste |
-| Future 0.11.0, chargement provisoire, le 2026-12-31 | menu juste ; huit cartouches listées, Invasion lancée depuis la micro-SD ; liste de disquettes vide annoncée ; Bagman envoyé par le PC ; disquette marquée modifiée : avertissement, puis retirée au second choix. Restent à essayer : un `.imd` et un nom long lus sur la micro-SD |
+| Future 0.11.0, chargement provisoire, le 2026-12-31 | menu juste ; huit cartouches listées, Invasion lancée depuis la micro-SD ; liste de disquettes vide annoncée ; Bagman envoyé par le PC ; disquette marquée modifiée : avertissement, puis retirée au second choix. |
+| Disquettes sur la micro-SD de 16 Go, future 0.11.0, le 2026-12-31 | « Bagman.imd » et « TheHead Hivernage français.imd » listées ; les deux démarrent ; Bagman mis dans le second lecteur sans relancer ; contenus relus identiques aux fichiers ; SQMINITEL 0.13.1 lancé |
 | SQLBasic 0.9.0 en cartouche, version 0.10.0 | accueil, calcul, programme avec `USR` : résultats attendus |
 | Démo SQLBasic, dessin et musique (`ARC`, `FILL`, `PLOT`, `SYMBOL`, `PLAY`), version 0.10.0, par le boîtier de capture | dessin attendu ; huit notes de do à do, 0,87 s ; en simulation, 0 point d'écart avec Phosquale |
 | SQLBasic 0.9.0, `DATA`, `READ`, `RESTORE`, tableaux, version 0.10.0 | table des mois attendue |
