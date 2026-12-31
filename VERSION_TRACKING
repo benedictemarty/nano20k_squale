@@ -12,3 +12,4 @@
 0.9.0  2026-12-30  squale.py clavier : F2, choix des cartouches, cassettes et disquettes du PC
 0.9.1  2026-12-30  SQMINITEL et SqPoker dans F2, choix du serveur du modem
 0.10.0  2026-12-30  Imprimante : texte ou pages d’Epson sur le PC
+0.11.0  2026-12-31  Disquettes .imd choisies dans le menu et lues sur la micro-SD ; noms longs

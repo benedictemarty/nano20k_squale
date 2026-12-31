@@ -15,7 +15,7 @@
 | E11 | Suivre Phosquale 0.33.0 : EF9365 point par point, SQLMON 2026.8 | fait, essayé sur la vraie carte (0.8.0) |
 | E12 | Choix des fichiers du PC sans quitter le clavier | fait, essayé sur la vraie carte (0.9.0) |
 | E13 | Imprimante, reçue par le PC | fait, essayé sur la vraie carte (0.10.0) |
-| E14 | Disquettes lues sur micro-SD, sans PC ; noms longs | fait, essayé sur la vraie carte ; version 0.11.0 à publier |
+| E14 | Disquettes lues sur micro-SD, sans PC ; noms longs | fait, essayé sur la vraie carte (0.11.0) |
 
 ## E14 : disquettes sur micro-SD
 

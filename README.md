@@ -12,16 +12,16 @@ La machine est écrite en Verilog et comparée, point par point et cycle par cyc
 
 Images prises sur la sortie HDMI d'une vraie carte.
 
-**Version 0.10.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local et MiniPavi.
+**Version 0.11.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches et disquettes lues sur micro-SD ou envoyées par le PC, cassettes, menu, boutons ; modem avec un serveur local et MiniPavi.
 Essayé **en simulation seulement** : clavier et manette USB, haut-parleur.
 
 | Fait | Absent |
 |---|---|
-| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, disquettes, modem et imprimante sans PC |
+| 6809 à 875 kHz, EF9365, 16 couleurs, 60 Kio de mémoire vive | cassette, modem et imprimante sans PC |
 | moniteur d'origine et SQLMON, au choix dans le menu | crayon lumineux, manette 2 |
 | cartouches jusqu'à 64 Kio, par le PC ou sur micro-SD | instantanés |
 | cassette en lecture et écriture, modem, imprimante, par le PC | |
-| deux lecteurs de disquettes (WD1770), images `.imd` et `.dsk` envoyées par le PC | |
+| deux lecteurs de disquettes (WD1770), images `.imd` lues sur micro-SD, ou `.imd` et `.dsk` envoyées par le PC | écriture sur la micro-SD |
 | clavier ou manette USB, sur une prise à ajouter | |
 | image HDMI 576p, son par HDMI et sur la prise haut-parleur | |
 
@@ -97,7 +97,7 @@ Il a la présentation du menu F1 de Phosquale. On l'ouvre par **S2**, par F1 au 
 - **ROM** : passe d'un moniteur à l'autre ; la machine est relancée. Sans le moniteur d'origine à la construction, les deux sont SQLMON.
 - **Cartouche** : liste de la carte micro-SD ; `Retirer` enlève celle en place.
 - **Magnétophone** : Entrée rembobine. **Lecture accélérée** : 16 fois plus vite. **Volume** : de 0 à 100 %, HDMI et haut-parleur.
-- **Disquette 1 et 2** (à partir de la 0.11.0) : liste des `.imd` de la carte micro-SD. Entrée met la disquette ; pour la première, la machine redémarre dessus et la cartouche est retirée.
+- **Disquette 1 et 2** : liste des `.imd` de la carte micro-SD. Entrée met la disquette ; pour la première, la machine redémarre dessus et la cartouche est retirée.
   Droite la met sans relancer, pour un programme qui en demande une autre. Si le Squale a écrit sur celle en place, le menu prévient ; recommencer accepte de perdre les changements.
 - Cassette et modem : le menu montre leur état ; ils se commandent [depuis le PC](#depuis-le-pc), dont la carte ne voit pas les fichiers.
 
@@ -175,9 +175,9 @@ Outil fermé, ou pendant F2, un programme qui imprime attend, comme devant une i
 ### Cartouches et disquettes sur micro-SD
 
 Essayé avec une vraie carte de 16 Go en FAT32. Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16 ;
-exFAT, fréquent au-delà de 32 Go, n'est pas lu. Les noms sont montrés jusqu'à 32 lettres (avant la 0.11.0 : seulement les noms courts, 8 + 3 lettres), et 63 fichiers au plus.
+exFAT, fréquent au-delà de 32 Go, n'est pas lu. Les noms sont montrés jusqu'à 32 lettres et 63 fichiers au plus.
 
-À partir de la 0.11.0, essayé avec la même carte : les disquettes `.imd` y sont lues telles quelles et se choisissent dans le [menu](#menu-à-lécran), 63 au plus aussi.
+Les disquettes `.imd` y sont lues telles quelles et se choisissent dans le [menu](#menu-à-lécran), 63 au plus aussi.
 Rien n'est écrit sur la micro-SD : ce que le Squale écrit reste dans la carte jusqu'à `squale.py sauver`. Les `.dsk` ne sont pas lus ; `squale.py` sait les envoyer.
 
 ### Clavier ou manette USB

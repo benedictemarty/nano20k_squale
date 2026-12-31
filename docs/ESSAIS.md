@@ -1,4 +1,4 @@
-# Essais, version 0.10.0
+# Essais, version 0.11.0
 
 ## Sur une vraie Tang Nano 20K, le 2026-12-29
 
@@ -24,6 +24,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
 | Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
+| Écriture en mémoire permanente, version 0.11.0, le 2026-12-31 | relue et vérifiée ; la carte redémarre dessus : les deux moniteurs, menu, TheHead depuis la micro-SD |
 | Écriture en mémoire permanente, version 0.10.0, le 2026-12-31 | relue et vérifiée ; la carte redémarre dessus : moniteur, menu |
 | Bagman 0.11.0 et TheHead 0.68.0 en disquette, version 0.10.0 | écran titre de Bagman ; première page de TheHead, dessin compris |
 | SQMINITEL après une mémoire remplie de FF, version 0.10.0 | 0.13.0 : écran brouillé ; 0.13.1 : menu juste |
