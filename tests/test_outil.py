@@ -74,6 +74,21 @@ class Appareils(unittest.TestCase):
         self.assertEqual(blocs[:1], b"\x01")
         self.assertIn(b"\x02\x01\x00" + octets, blocs)
 
+    def test_enregistrement_non_ferme(self):
+        """SQLBasic laisse la ligne ouverte après CSAVE : quitter l'outil écrit quand même le fichier."""
+        if not os.path.exists(squale.BANDE):
+            self.skipTest("build/bande absent")
+        with tempfile.TemporaryDirectory() as d:
+            e = squale.Enregistreur(os.path.join(d, "x.wav"))
+            self.assertIsNone(e.ferme(1.0))
+            self.assertFalse(os.path.exists(e.chemin))
+            e.message("R", 1, 1.0)
+            for i, v in enumerate(b"SQUALE"):
+                e.message("W", v, 4.0 + i * 11 / 1200)
+            self.assertIn("6 octets", e.ferme(5.0))
+            self.assertIn(b"SQUALE", squale.lire_wav(e.chemin))
+            self.assertIsNone(e.message("R", 0, 6.0))
+
     def test_modem(self):
         """Serveur ouvert ici : rien ne sort de l'ordinateur."""
         serveur = socket.create_server(("127.0.0.1", 0))

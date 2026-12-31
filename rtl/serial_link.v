@@ -27,6 +27,8 @@ module serial_link #(parameter SECOND = 27_000_000) (
     output reg         menu_toggle, menu_ok, menu_esc,
     input  wire        sd_halt, sd_loaded, sd_ok,
     input  wire [15:0] sd_last,
+    input  wire        sd_drive, sd_start, sd_done, boot,        // disquette de la carte SD : le lecteur se vide, puis elle est là ; boot : démarrer dessus
+    input  wire        disk_eject, menu_drive,
     output wire [63:0] keys,
     output wire [2:0]  mods,            // Lock, Shift, Ctrl : bits 4, 5 et 6 du port B
     output reg  [7:0]  joy1, joy2,
@@ -175,6 +177,13 @@ module serial_link #(parameter SECOND = 27_000_000) (
         if (restart) halt <= 1'b1;
         if (eject) begin halt <= 1'b1; cart_present <= 1'b0; end
         if (sd_loaded && st == TEXT) begin cart_present <= sd_ok; cart_last <= sd_last; end
+
+        if (sd_start) begin present[sd_drive] <= 1'b0; protect[sd_drive] <= 1'b0; modified[sd_drive] <= 1'b0; end
+        if (disk_eject) begin present[menu_drive] <= 1'b0; modified[menu_drive] <= 1'b0; end
+        if (sd_done && sd_ok) begin
+            present[sd_drive] <= 1'b1;
+            if (boot) begin halt <= 1'b1; cart_present <= 1'b0; end
+        end
 
         if (hmods[1]) unlocked <= 1'b1;
         if (ts == READ) begin

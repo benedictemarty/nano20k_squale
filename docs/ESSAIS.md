@@ -29,6 +29,12 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | SQMINITEL après une mémoire remplie de FF, version 0.10.0 | 0.13.0 : écran brouillé ; 0.13.1 : menu juste |
 | SQLBasic 0.9.0 en cartouche, version 0.10.0 | accueil, calcul, programme avec `USR` : résultats attendus |
 | Démo SQLBasic, dessin et musique (`ARC`, `FILL`, `PLOT`, `SYMBOL`, `PLAY`), version 0.10.0, par le boîtier de capture | dessin attendu ; huit notes de do à do, 0,87 s ; en simulation, 0 point d'écart avec Phosquale |
+| SQLBasic 0.9.0, `DATA`, `READ`, `RESTORE`, tableaux, version 0.10.0 | table des mois attendue |
+| SQLBasic 0.9.0, `CLOAD` d'une bande faite dans Phosquale, version 0.10.0 | programme relu et exécuté ; le nom doit être écrit comme sur la bande, majuscules comprises, comme dans Phosquale |
+| SQLBasic 0.9.0, `CSAVE` sur la carte, bande enregistrée par `squale.py clavier --enregistre`, version 0.10.0 | relue par la carte et par Phosquale ; courbe `PLOT TO` et `SIN` bonne |
+| SQLBasic 0.9.0, `GOSUB` vers une étiquette, `PI`, version 0.10.0 | circonférences attendues |
+| SQLBasic 0.9.0 sous FLEX, disquette envoyée par le PC, version 0.10.0 | fichier de 100 nombres écrit, relu, effacé, somme juste ; `SAVE` puis `LOAD` : même programme ; fichier retrouvé sur la disquette reprise par `sauver` |
+| SQLBasic 0.9.0 sous FLEX, accès direct et tableau virtuel de 51 x 51 sur disquette, version 0.10.0 | justes ; cinq à six minutes pour le tableau, comme dans Phosquale |
 | Écriture en mémoire permanente, version 0.8.0, le 2026-12-30 | relue et vérifiée ; la carte redémarre dessus : moniteur, menu, Invasion en cartouche |
 | Écriture en mémoire permanente, version 0.7.0 | relue et vérifiée ; la carte redémarre dessus, moniteur et menu à l'écran ; Invasion envoyée puis relue identique |
 | Écriture en mémoire permanente, version 0.6.0 | relue et vérifiée ; la carte redémarre dessus, lecteurs vides ; Invasion envoyée puis relue, 800 secteurs identiques ; après débranchement, la carte repart seule sur le moniteur, puis Invasion démarre depuis une disquette |
@@ -68,6 +74,9 @@ Pas encore essayés en vrai : haut-parleur, clavier USB, autres écrans, longue 
 | Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
 | Noms longs : de 5 à 255 lettres, accents, idéogrammes, morceaux manquants, somme fausse, fichier effacé juste avant | nom affiché exact, coupé à 32 lettres ; nom court si le long est abîmé |
 | Disquettes `.imd` lues sur la carte SD simulée : 4 vraies images, secteurs compressés, fichiers faux ou coupés | même contenu et mêmes refus que l'outil du PC |
+| Disquettes choisies dans le menu, machine entière : Invasion démarre, pendant que le PC écrit et relit la mémoire des disquettes | contenu identique, 0 point d'écart |
+| Seconde disquette mise pendant que la machine démarre sur la première ; SQDOS, avec construction et écriture | contenus identiques, 0 point d'écart |
+| Disquette modifiée remplacée ou retirée depuis le menu | avertissement, rien de perdu avant le second choix |
 | Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
 | Invasion choisie dans le menu, par S2, par le port série, puis au clavier USB | 0 point d'écart |
 | Clavier USB simulé au niveau des fils : reconnaissance, 46 touches contre la table de Phosquale, menu, débranchement, manette | conforme |

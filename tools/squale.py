@@ -255,17 +255,23 @@ class Enregistreur:
                 self.bits(b, 1)
             self.fin += self.OCTET
             self.octets += 1
-        elif lettre == "R" and not valeur and self.ouvert:
-            self.porteuse(maintenant)
-            self.ouvert = False
-            self.son.extend([0] * self.TAUX)
-            with wave.open(self.chemin, "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(self.TAUX)
-                w.writeframes(self.son.tobytes())
-            return "%s : %d octets enregistrés" % (self.chemin, self.octets)
+        elif lettre == "R" and not valeur:
+            return self.ferme(maintenant)
         return None
+
+    def ferme(self, maintenant):
+        """Écrit le fichier. Appelé aussi en quittant : SQLBasic laisse la ligne ouverte après CSAVE."""
+        if not self.ouvert:
+            return None
+        self.porteuse(maintenant)
+        self.ouvert = False
+        self.son.extend([0] * self.TAUX)
+        with wave.open(self.chemin, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(self.TAUX)
+            w.writeframes(self.son.tobytes())
+        return "%s : %d octets enregistrés" % (self.chemin, self.octets)
 
 
 class Modem:
@@ -685,8 +691,10 @@ def clavier(port, appareils=(), dossiers=DOSSIERS):
         for a in appareils:
             if isinstance(a, Imprimante):
                 a.ferme()
+            if isinstance(a, Enregistreur):
+                dits.append(a.ferme(time.monotonic()))
         termios.tcsetattr(fd, termios.TCSADRAIN, avant)
-        print("\n" + "".join(d + "\n" for d in dits), end="")
+        print("\n" + "".join(d + "\n" for d in dits if d), end="")
 
 
 def main():

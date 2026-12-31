@@ -24,6 +24,7 @@ module sd_cart #(parameter SECOND = 27_000_000) (
     output reg  [15:0] waddr,
     output reg  [7:0]  wdata,
     // disquette : la machine continue ; mémoire de wd1770.v, demande tenue jusqu'à mack
+    output wire        disk_drive,      // lecteur en cours
     output reg         disk_start,      // un clk : le lecteur se vide
     output reg         disk_done,       // un clk, avec loaded_ok
     output wire        mreq,
@@ -155,6 +156,7 @@ module sd_cart #(parameter SECOND = 27_000_000) (
     end
 
     // ---- disquette ----
+    assign     disk_drive = idrive;
     reg        idrive, judged;                                   // judged : le décodeur a rendu son avis, iok
     always @(posedge clk) if (rst || disk_start) judged <= 1'b0; else if (idone) judged <= 1'b1;
     wire       ivalid = valid && st == FILE && to_disk && !over && ibusy;

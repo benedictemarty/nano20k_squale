@@ -26,7 +26,7 @@ Essayé **en simulation seulement** : clavier et manette USB, haut-parleur.
 | image HDMI 576p, son par HDMI et sur la prise haut-parleur | |
 
 - [Démarrer](#démarrer)
-- [Utiliser](#utiliser) : [menu](#menu-à-lécran), [depuis le PC](#depuis-le-pc), [cassettes](#cassettes), [disquettes](#disquettes), [modem](#modem), [imprimante](#imprimante), [micro-SD](#cartouches-sur-micro-sd), [clavier USB](#clavier-ou-manette-usb)
+- [Utiliser](#utiliser) : [menu](#menu-à-lécran), [depuis le PC](#depuis-le-pc), [cassettes](#cassettes), [disquettes](#disquettes), [modem](#modem), [imprimante](#imprimante), [micro-SD](#cartouches-et-disquettes-sur-micro-sd), [clavier USB](#clavier-ou-manette-usb)
 - [Essais](#essais)
 - [Dépannage](docs/DEPANNAGE.md), [architecture](docs/ARCHITECTURE.md), [matériel](docs/MATERIEL.md), [résultats des essais](docs/ESSAIS.md), [plan](docs/AGILE_PLAN.md), [décisions](docs/adr)
 
@@ -97,7 +97,9 @@ Il a la présentation du menu F1 de Phosquale. On l'ouvre par **S2**, par F1 au 
 - **ROM** : passe d'un moniteur à l'autre ; la machine est relancée. Sans le moniteur d'origine à la construction, les deux sont SQLMON.
 - **Cartouche** : liste de la carte micro-SD ; `Retirer` enlève celle en place.
 - **Magnétophone** : Entrée rembobine. **Lecture accélérée** : 16 fois plus vite. **Volume** : de 0 à 100 %, HDMI et haut-parleur.
-- Cassette, disquettes et modem : le menu montre leur état ; ils se commandent [depuis le PC](#depuis-le-pc), dont la carte ne voit pas les fichiers.
+- **Disquette 1 et 2** (à partir de la 0.11.0) : liste des `.imd` de la carte micro-SD. Entrée met la disquette ; pour la première, la machine redémarre dessus et la cartouche est retirée.
+  Droite la met sans relancer, pour un programme qui en demande une autre. Si le Squale a écrit sur celle en place, le menu prévient ; recommencer accepte de perdre les changements.
+- Cassette et modem : le menu montre leur état ; ils se commandent [depuis le PC](#depuis-le-pc), dont la carte ne voit pas les fichiers.
 
 La machine continue de tourner derrière. Volume et moniteur reviennent à leur valeur de départ quand on éteint la carte.
 
@@ -125,11 +127,11 @@ S1 et S2 sauvent la disquette du lecteur 1 ou 2 dans le dossier courant. Si le S
 ```sh
 python3 tools/squale.py cassette ../Phosquale/cassettes/invasion.wav --rapide    # puis E dans le moniteur : charge et lance ; C charge seulement
 python3 tools/squale.py rembobiner                                              # ou F7 dans « clavier »
-python3 tools/squale.py clavier --enregistre sauvegarde.wav                     # puis S, trois adresses, pour enregistrer
+python3 tools/squale.py clavier --enregistre sauvegarde.wav                     # puis S, trois adresses, pour enregistrer ; ou CSAVE en BASIC
 ```
 
 Sans `--rapide`, la bande va à la vitesse d'époque : plus de quatre minutes pour Invasion. La lecture part quand le Squale écoute.
-Relancer la machine rembobine ; éteindre la carte efface la bande. Seules les bandes à 1 200 bauds, 8 bits et 2 arrêts passent.
+Relancer la machine rembobine ; éteindre la carte efface la bande. Le fichier enregistré est complet une fois l'outil quitté. Seules les bandes à 1 200 bauds, 8 bits et 2 arrêts passent.
 
 ### Disquettes
 
@@ -170,10 +172,13 @@ python3 tools/squale.py clavier --imprimante page.png       # pages d'une Epson 
 
 Outil fermé, ou pendant F2, un programme qui imprime attend, comme devant une imprimante éteinte ; il reprend ensuite.
 
-### Cartouches sur micro-SD
+### Cartouches et disquettes sur micro-SD
 
 Essayé avec une vraie carte de 16 Go en FAT32. Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16 ;
 exFAT, fréquent au-delà de 32 Go, n'est pas lu. Les noms sont montrés jusqu'à 32 lettres (avant la 0.11.0 : seulement les noms courts, 8 + 3 lettres), et 63 fichiers au plus.
+
+À partir de la 0.11.0, essayé en simulation seulement : les disquettes `.imd` y sont lues telles quelles et se choisissent dans le [menu](#menu-à-lécran), 63 au plus aussi.
+Rien n'est écrit sur la micro-SD : ce que le Squale écrit reste dans la carte jusqu'à `squale.py sauver`. Les `.dsk` ne sont pas lus ; `squale.py` sait les envoyer.
 
 ### Clavier ou manette USB
 

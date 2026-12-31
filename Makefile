@@ -61,7 +61,7 @@ build/charset.hex: tests/charset_hex.c build/core/video/ef9365.o $(LIBRES) $(wil
 	$(CC) $(CFLAGS) -o build/charset_hex tests/charset_hex.c build/core/video/ef9365.o $(LIBRES)
 	build/charset_hex $(CHARSET_ROM) > $@
 
-build/font.hex: tests/menu_hex.c $(P)/include/font.h VERSION_TRACKING build/moniteur.choix
+build/font.hex: tests/menu_hex.c $(P)/include/font.h VERSION_TRACKING $(MONITOR_ROM) $(OTHER_ROM) build/moniteur.choix
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o build/menu_hex tests/menu_hex.c
 	build/menu_hex $(VERSION) '$(call nom,$(MONITOR_ROM))' '$(call nom,$(OTHER_ROM))' build/font.hex build/menu.hex
@@ -182,11 +182,16 @@ test-animes: build/machine/tb
 	@for f in $(filter-out $(wildcard $(ANIMES)),$(ANIMES)); do echo "$$f absente, essai sauté"; done
 	@printf '%s\n' $(wildcard $(ANIMES)) | xargs -r -P 5 -I{} build/machine/tb 600 "" {}
 # copies : les images de Phosquale ne sont jamais ouvertes en écriture
-test-disquettes: build/machine/tb
+test-disquettes: build/machine/tb build/sd/fait
 	@for f in disquettes/invasion.imd build/dos/systeme.imd; do if [ -f $(P)/$$f ]; then cp -f $(P)/$$f build/essai-$$(basename $$f) && chmod u+w build/essai-$$(basename $$f); fi; done
 	@if [ -f build/essai-invasion.imd ]; then DISQUE=build/essai-invasion.imd build/machine/tb 750 ""; else echo "invasion.imd absente, essai sauté"; fi
 	@if [ -f build/essai-systeme.imd ]; then DISQUE=build/essai-systeme.imd DISQUE2=build/essai-systeme.imd TARD="440:/|560:build 1.essai/|900:abc/|1020:#/" \
 	  build/machine/tb 1350 ""; else echo "SQDOS absent, essai sauté"; fi
+	@set -- $$(iconv -f latin1 -t utf8 build/sd/fat32_8.img.imd.txt | awk -F'|' '$$1 == "invasion.imd" || $$1 == "systeme.imd" { print NR, $$2 }'); \
+	  if [ $$# = 4 ]; then cp -f $$2 build/essai-sd1.imd; cp -f $$4 build/essai-sd2.imd; chmod u+w build/essai-sd?.imd; export SD=build/sd/fat32_8.img; \
+	  CHOIX=$$1 DISQUE=build/essai-sd1.imd CHOIX2=$$3 DISQUE2=build/essai-sd2.imd build/machine/tb 750 "" && \
+	  CHOIX=$$3 DISQUE=build/essai-sd2.imd CHOIX2=$$3 DISQUE2=build/essai-sd2.imd TARD="440:/|560:build 1.essai/|900:abc/|1020:#/" build/machine/tb 1350 ""; \
+	  else echo "disquettes absentes, essai sur micro-SD sauté"; fi
 tests: lint test-cpu test-ef test-ay test-acia test-wd test-imd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb

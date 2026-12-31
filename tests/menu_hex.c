@@ -44,24 +44,25 @@ int main(int argc, char **argv)
     line(9, 11, "ROM", argv[2], 32 + (int)strlen(argv[2]), "relance la machine");
     line(10, 12, "ROM", argv[3], 32 + (int)strlen(argv[3]), "relance la machine");
     line(13, 15, "Cartouche", "- vide -", 40, "relance la machine");
-    line(14, 15, "Cartouche", "en place", 40, "");
-    line(16, 0, "Cassette", "- vide -", 40, "");
-    line(17, 0, "Cassette", "en place", 40, "");
+    line(16, 0, "Cassette", "en place", 40, "");         /* valeur prise aussi par les autres lignes, comme « - vide - » */
     line(18, 20, "Magnétophone", "arrêt", 37, "Entrée rembobine");
-    line(19, 21, "Magnétophone", "lecture", 39, "Entrée rembobine");
     line(22, 24, "Lecture accélérée", "non", 35, "pendant un chargement");
-    line(23, 24, "Lecture accélérée", "oui", 35, "pendant un chargement");
-    line(25, 0, "Disquette", "- vide -", 40, "");
-    line(26, 0, "Disquette", "en place", 40, "");
+    line(25, 21, "Disquette", "lecture", 39, "Entrée rembobine");        /* suite de la ligne du magnétophone */
     put(0, 27, 40, "protégée");
     put(0, 28, 40, "modifiée, à sauver par le PC");
-    line(29, 0, "Volume", "", 40, "");
+    line(29, 24, "Volume", "oui", 35, "pendant un chargement");          /* suite de la lecture accélérée */
     line(30, 0, "Modem", "raccroché", 42, "");
     line(31, 33, "Modem", "en attente", 42, "squale.py clavier --modem");
-    line(32, 0, "Modem", "en ligne", 42, "");
     put(34, 0, 4, "Réinitialiser");
+    put(34, 0, 30, "en ligne");                          /* celle du modem */
     put(0, 35, 62, "Reprendre");
     put(36, 37, 2, "Haut/Bas choisir   Entrée prendre   Échap retour   S2 suivant, tenu : prendre");
+    put(14, 0, 4, " Choisir la disquette 1 (0) ");
+    put(17, 0, 4, " Choisir la disquette 1 (00) ");
+    put(19, 23, 2, "Haut/Bas choisir   Entrée prendre   Droite sans relancer   Échap retour");
+    put(26, 32, 6, "Aucun fichier .IMD sur la carte micro-SD.");
+    t[49 * COLS + 3] = FONT_CROSS;
+    put(49, 50, 5, "Disquette modifiée, pas sauvée : recommencer pour perdre les changements");
     put(38, 0, 6, "Retirer");
     put(0, 39, 58, "micro-SD");
     put(40, 46, 6, "Aucun fichier .ROM ou .BIN sur la carte micro-SD.");

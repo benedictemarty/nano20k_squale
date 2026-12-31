@@ -72,8 +72,15 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [7:0]  disk_din0, disk_din1;
     wire [31:0] disk_q;
     wire        pc_write, pc_read;
-    assign disk_req[1] = pc_write || pc_read;
-    assign disk_we[1]  = pc_write;
+    // second accès à la mémoire des disquettes : le PC, ou la carte SD quand ni lui ni le contrôleur ne demandent rien
+    wire        sd_mreq, sd_mack, sd_drive, sd_start, sd_done, menu_disks, menu_drive, menu_boot, disk_eject;
+    wire [20:0] sd_maddr;
+    wire [7:0]  sd_mdin;
+    reg         sd_turn;                                         // tenu jusqu'à la réponse
+    always @(posedge clk) if (por) sd_turn <= 1'b0; else if (!sd_turn) sd_turn <= sd_mreq && !pc_write && !pc_read; else if (disk_ok[1]) sd_turn <= 1'b0;
+    assign sd_mack = disk_ok[1] && sd_turn;
+    assign disk_req[1] = sd_turn ? sd_mreq && !disk_req[0] : pc_write || pc_read;
+    assign disk_we[1]  = sd_turn || pc_write;
 
     wire [63:0] keys;
     wire [2:0]  mods;
@@ -99,8 +106,8 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [7:0]  joyp = joy1 & ~joyd;                             // manette 1, fronts
     sd_cart #(.SECOND(SECOND)) card (.clk(clk), .rst(por), .scan(scan), .load(load), .index(sd_index), .busy(sd_busy), .error(sd_error), .count(sd_count),
         .name_addr(name_addr), .name_q(name_q), .halt(sd_halt), .loaded(sd_loaded), .loaded_ok(sd_ok), .last(sd_last),
-        .we(sd_we), .waddr(sd_waddr), .wdata(sd_wdata), .disks(1'b0), .drive(1'b0), .mack(1'b0),      // disquettes : raccordées avec leur choix dans le menu (E14, US-4)
-        /* verilator lint_off PINCONNECTEMPTY */ .disk_start(), .disk_done(), .mreq(), .maddr(), .mdin(), /* verilator lint_on PINCONNECTEMPTY */
+        .we(sd_we), .waddr(sd_waddr), .wdata(sd_wdata), 
+        .disks(menu_disks), .drive(menu_drive), .disk_drive(sd_drive), .disk_start(sd_start), .disk_done(sd_done), .mreq(sd_mreq), .maddr(sd_maddr), .mdin(sd_mdin), .mack(sd_mack),
         .cs_n(card_cs_n), .sck(card_sck), .mosi(card_mosi), .miso(card_miso));
     wire [63:0] u_keys;
     wire [2:0]  u_mods;
@@ -111,7 +118,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     usb_input usb (.clk(clk), .rst(por), .usb_clk(usb_clk), .usb_dp(usb_dp), .usb_dm(usb_dm), .menu_open(menu_open),
         .keys(u_keys), .mods(u_mods), .joy(u_joy), .restart(u_restart),
         .menu_toggle(u_toggle), .menu_up(u_up), .menu_down(u_down), .menu_left(u_left), .menu_right(u_right), .menu_ok(u_ok), .menu_esc(u_esc), .present(usb_present));
-    menu osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed(sd_loaded && !sd_ok), .toggle(menu_toggle || u_toggle), .up(joyp[3] || u_up), .down(joyp[2] || u_down), .left(joyp[1] || u_left), .right(joyp[0] || u_right),
+    menu osd (.clk(clk), .rst(por), .frame(start), .button(button2), .failed((sd_loaded || sd_done) && !sd_ok), .done(sd_done && sd_ok), .disks(menu_disks), .drive(menu_drive), .boot(menu_boot), .disk_eject(disk_eject), .toggle(menu_toggle || u_toggle), .up(joyp[3] || u_up), .down(joyp[2] || u_down), .left(joyp[1] || u_left), .right(joyp[0] || u_right),
         .other_rom(other_rom), .volume(volume), .restart(m_restart), .rewind(m_rewind), .turbo(m_turbo),
         .cart(cart_present), .tape(tape_size != 21'd0), .playing(tape_on), .fast(fast), .line_taken(line_taken), .carrier(carrier),
         .present(present), .protect(protect), .modified(modified),
@@ -121,11 +128,12 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     serial_link link (.clk(clk), .rst(por), .rx(rx_data), .rx_valid(rx_valid), .frame(start), .restarted(!run),
                       .menu_open(menu_open), .eject(eject), .restart(m_restart), .turbo(m_turbo), .menu_toggle(menu_toggle), .menu_ok(menu_ok), .menu_esc(menu_esc),
                       .sd_halt(sd_halt), .sd_loaded(sd_loaded), .sd_ok(sd_ok), .sd_last(sd_last),
+                      .sd_drive(sd_drive), .sd_start(sd_start), .sd_done(sd_done), .boot(menu_boot), .disk_eject(disk_eject), .menu_drive(menu_drive),
                       .keys(keys), .mods(mods), .joy1(joy1), .joy2(joy2), .halt(halt),
                       .cart_present(cart_present), .cart_last(cart_last), .cart_we(cart_we), .cart_waddr(cart_waddr), .cart_wdata(cart_wdata),
                       .tape_we(tape_we), .tape_size(tape_size), .rewind(rewind), .fast(fast), .line_taken(line_taken), .carrier(carrier), .char_valid(char_valid), .hello(hello),
                       .printer(printer), .baud(baud), .dumping(dumping), .written(written), .present(present), .protect(protect), .modified(modified),
-                      .disk_req(pc_write), .disk_addr(pc_waddr), .disk_din(disk_din1), .disk_ok(disk_ok[1] && pc_write), .dump(dump), .dump_len(dump_len));
+                      .disk_req(pc_write), .disk_addr(pc_waddr), .disk_din(disk_din1), .disk_ok(disk_ok[1] && !sd_turn && pc_write), .dump(dump), .dump_len(dump_len));
 
     line line (.clk(clk), .rst(rst), .por(por), .cycle(cycle), .size(tape_size), .rewind(rewind || m_rewind), .fast(fast), .playing(tape_on), .want(tape_rd), .addr(tape_addr),
                .got(tape_ok), .q(tape_q), .carrier(carrier), .char_valid(char_valid), .char(cart_wdata[6:0]), .taken_char(char_taken),
@@ -135,7 +143,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     reg recording;
     always @(posedge clk) if (rst) recording <= 1'b0; else if (opened && tape_mode && !reading) recording <= 1'b1; else if (!rts && !opened) recording <= 1'b0;
     uplink #(.DIV(BAUD_DIV), .FAST_DIV(FAST_DIV)) up (.fast(baud), .disks({present, modified}), .dump(dump), .dump_addr(pc_waddr), .dump_len(dump_len), .dumping(dumping),
-               .mreq(pc_read), .maddr(pc_raddr), .mack(disk_ok[1] && !pc_write), .mq(disk_q),
+               .mreq(pc_read), .maddr(pc_raddr), .mack(disk_ok[1] && !sd_turn && !pc_write), .mq(disk_q),
                .clk(clk), .rst(por), .hello(hello), .taken(line_taken), .recording(recording),
                .sent(sent && (tape_mode ? recording : carrier && rts)), .tape(tape_mode), .data(sent_data), .ack(char_taken), .tx(tx),
                .run(run), .cycle(cycle), .printer(printer), .prn(prn), .prn_data(prn_data), .prn_ack(prn_ack));
@@ -144,7 +152,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
         .cpu_en(run && cvma && is_ram), .cpu_we(cwe), .cpu_addr(caddr), .cpu_din(cdout), .cpu_q(ram_q),
         .cart_we(cart_we || sd_we), .tape_we(tape_we), .cart_waddr(sd_halt ? {5'd0, sd_waddr} : cart_waddr), .cart_wdata(sd_halt ? sd_wdata : cart_wdata), .cart_addr(cart_offset), .cart_q(cart_q),
         .tape_rd(tape_rd), .tape_addr(tape_addr), .tape_ok(tape_ok), .tape_q(tape_q),
-        .disk_req(disk_req), .disk_we(disk_we), .disk_addr0(disk_addr0), .disk_addr1(pc_write ? pc_waddr : pc_raddr), .disk_din0(disk_din0), .disk_din1(disk_din1),
+        .disk_req(disk_req), .disk_we(disk_we), .disk_addr0(disk_addr0), .disk_addr1(sd_turn ? sd_maddr : pc_write ? pc_waddr : pc_raddr), .disk_din0(disk_din0), .disk_din1(sd_turn ? sd_mdin : disk_din1),
         .disk_ok(disk_ok), .disk_q(disk_q),
         .cs_n(sd_cs_n), .ras_n(sd_ras_n), .cas_n(sd_cas_n), .we_n(sd_we_n), .ba(sd_ba), .a(sd_a), .dqm(sd_dqm),
         .dq_o(sd_dq_o), .dq_oe(sd_dq_oe), .dq_i(sd_dq_i));

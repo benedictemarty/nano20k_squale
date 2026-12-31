@@ -6,6 +6,8 @@
 // ENREGISTRE=1 : compare ce que les deux écrivent sur cassette. MODEM=texte : un serveur ouvert ici répond aux deux ; rien ne sort de l'ordinateur.
 // IMPRIME=image : imprimante branchée à cette image sur la carte, dès le départ dans Phosquale ; les deux impriment le même texte. -1 : avant une relance.
 // DISQUE=x.imd ou .dsk : disquette donnée aux deux, jamais réécrite ici ; son contenu est comparé à la fin. DISQUE2 : second lecteur.
+// CHOIX=n, avec SD : DISQUE est le n-ième .imd de l'image, pris dans le menu, pendant que le PC écrit ailleurs dans la mémoire des disquettes.
+// CHOIX2=n : DISQUE2 est prise de même pour le second lecteur, une fois la machine en train de lire la première.
 // AUTRE=1 : second moniteur, pris dans le menu. MUET=1 : volume mis à 0 dans le menu, puis relance ; aucun son ne doit sortir.
 // Avec USB=1, le menu et les touches passent par un clavier USB.
 #include "Vsquale_core.h"
@@ -129,7 +131,8 @@ static void clock_()
     pvs = top.vs; pde = top.de;
     if (abs((int16_t)top.sample) > peak) peak = abs((int16_t)top.sample);
 }
-static void frame() { long f = frames; while (frames == f) clock_(); }
+static squale_t *twin;                                      // Phosquale avance alors avec la carte
+static void frame() { if (twin) { twin->audio_len = 0; squale_frame(twin); } long f = frames; while (frames == f) clock_(); }
 
 static void picture(const std::string &path)
 {
@@ -178,6 +181,34 @@ static bool insert(squale_t *ref, int drive, const char *path)
     drain();
     return true;
 }
+/* disquette n de la liste, pour ce lecteur, par le port série ; vrai : le menu s'est refermé */
+static bool choose(int drive, int n, int marked)
+{
+    auto tap = [](int m) { order({1, 'J', m, 0}); order({1, 'J', 0, 0}); };
+    order({1, 'Z', drive | marked << 1});
+    order({1, 'M'});
+    for (int i = 0; i < 3 + drive; i++) tap(4);
+    order({13});
+    for (int i = 0; i < 8; i++) frame();
+    for (int i = 0; i < n; i++) tap(4);
+    if (marked) {                                           // prévient d'abord
+        order({13}); frame();
+        picture("build/modifiee.ppm");
+        bool red = false;
+        for (int x = 40; x < 680; x++) for (int y = 0; y < 16; y++) red |= shot[48 + 16 * 27 + y][x] == 0xFF4040;
+        if (!red) fail("disquette modifiée : pas d'avertissement");
+        for (int i = 0; i < CASE * CASES; i++) if (sdram.mem[(size_t)3 << 21 | (size_t)drive << 20 | (size_t)i] != 0xA5) { fail("disquette modifiée remplacée sans accord"); break; }
+    }
+    send(13);
+    return true;
+}
+static void same_disk(squale_t *ref, int drive)
+{
+    disk_t *copy = de_cases(&sdram.mem[(size_t)3 << 21 | (size_t)drive << 20]);
+    if (!copy || !disk_same(copy, ref->fdc.disk[drive])) fail("disquette mal lue sur la carte SD");
+    if (copy) disk_free(copy);
+}
+static bool inside(int drive) { int m = 0; for (auto [k, v] : mail) if (k == 'M') m = v; return m >> (2 + drive) & 1; }
 static void check_disk(squale_t *ref, int drive)
 {
     disk_t *d = de_cases(&sdram.mem[(size_t)3 << 21 | (size_t)drive << 20]);
@@ -208,7 +239,11 @@ int main(int argc, char **argv)
     for (int i = 0; i < 100; i++) clock_();
     top.por = 0;
     while (!top.running) clock_();
-    if (const char *img = getenv("SD")) {
+    if (getenv("CHOIX")) {
+        sd.open(getenv("SD"));
+        if (!sd.f) { printf("image %s absente\n", getenv("SD")); return 1; }
+        for (int i = 0; i < 20; i++) frame();
+    } else if (const char *img = getenv("SD")) {
         sd.open(img);
         if (!sd.f) { printf("image %s absente\n", img); return 1; }
         bool serial = getenv("SERIE") != nullptr;
@@ -254,7 +289,44 @@ int main(int argc, char **argv)
         order({1, 'R'}); squale_reset(ref.get());           // les deux repartent ensemble
         while (!top.running) clock_();
     }
-    if (const char *d = getenv("DISQUE")) {
+    if (const char *c = getenv("CHOIX")) {
+        const char *d = getenv("DISQUE"), *e = getenv("DISQUE2"), *c2 = getenv("CHOIX2");
+        if (!squale_load_disk(ref.get(), 0, d)) { printf("disquette %s illisible\n", d); return 1; }
+        choose(0, atoi(c), 1);
+        // le PC écrit au-delà des cases du second lecteur, puis relit, pendant que la carte SD remplit le premier
+        drain(); speed(true);
+        const int at = 1 << 20 | CASE * CASES, n = 4000;
+        std::vector<uint8_t> sent;
+        for (int v : {1, (int)'F', at, at >> 8, at >> 16, n, n >> 8}) send(v);
+        for (int i = 0; i < n; i++) { sent.push_back((uint8_t)rand()); send(sent.back()); }
+        drain();
+        raw_want = n; raw.clear();
+        for (int v : {1, (int)'G', at, at >> 8, at >> 16, n, n >> 8}) send(v);
+        drain();
+        if (!top.running || inside(0)) fail("lecture finie trop tôt pour juger du partage de la mémoire");
+        for (long i = 0; (int)raw.size() < n && i < 4000000; i++) clock_();
+        if (raw != sent) fail("mémoire partagée avec le PC");
+        speed(false);
+        for (long i = 0; top.running && i < 200000000; i++) clock_();
+        if (top.running) fail("machine non relancée sur la disquette");
+        while (!top.running) clock_();
+        squale_reset(ref.get());
+        same_disk(ref.get(), 0);
+        if (!inside(0) || top.cart_present || !sd.error.empty()) fail("disquette non annoncée");
+        // la phase des deux machines : la relance est refaite, comme par les autres essais
+        order({1, 'R'}); squale_reset(ref.get());
+        while (!top.running) clock_();
+        if (c2) {                                           // la première continue d'être lue pendant ce temps
+            if (!squale_load_disk(ref.get(), 1, e)) return 1;
+            twin = ref.get();
+            choose(1, atoi(c2), 0);
+            for (int i = 0; i < 200 && !inside(1); i++) frame();
+            twin = nullptr;
+            if (!inside(1) || !top.running) fail("second lecteur");
+            same_disk(ref.get(), 1);
+        }
+        if (!sd.error.empty()) fail(sd.error.c_str());
+    } else if (const char *d = getenv("DISQUE")) {
         const char *e = getenv("DISQUE2");
         if (!insert(ref.get(), 0, d) || (e && !insert(ref.get(), 1, e))) { printf("disquette %s illisible\n", d); return 1; }
         order({1, 'R'}); squale_reset(ref.get());
@@ -264,7 +336,7 @@ int main(int argc, char **argv)
         auto tap = [](int m) { order({1, 'J', m, 0}); order({1, 'J', 0, 0}); };
         order({1, 'M'});
         if (getenv("AUTRE")) tap(8);                        // ROM, au-dessus de « Cartouche »
-        else { for (int i = 0; i < 3; i++) tap(4); for (int i = 0; i < 10; i++) tap(2); tap(4); }     // volume, puis « Réinitialiser »
+        else { for (int i = 0; i < 5; i++) tap(4); for (int i = 0; i < 10; i++) tap(2); tap(4); }     // volume, puis « Réinitialiser »
         drain(); send(13);
         for (long i = 0; top.running && i < 4000000; i++) clock_();
         if (top.running) fail("machine non relancée par le menu");
