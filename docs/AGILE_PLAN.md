@@ -15,7 +15,7 @@
 | E11 | Suivre Phosquale 0.33.0 : EF9365 point par point, SQLMON 2026.8 | fait, essayé sur la vraie carte (0.8.0) |
 | E12 | Choix des fichiers du PC sans quitter le clavier | fait, essayé sur la vraie carte (0.9.0) |
 | E13 | Imprimante, reçue par le PC | fait, essayé sur la vraie carte (0.10.0) |
-| E14 | Disquettes lues sur micro-SD, sans PC | à faire |
+| E14 | Disquettes lues sur micro-SD, sans PC ; noms longs | en cours : décodeur `.imd` fait en simulation |
 
 ## E14 : disquettes sur micro-SD
 
@@ -27,13 +27,14 @@ Les `.dsk` (FLEX, sans description des pistes) ne sont pas lus : le PC sait les 
 
 Contrainte : les 46 blocs de mémoire interne (BSRAM) sont tous pris en 0.10.0. Les nouveaux noms et textes du menu devront tenir dans les blocs existants ou dans la logique, où il reste de la place (bascules occupées à 31 %).
 
-| Histoire | Fini quand |
-|---|---|
-| US-1 Étude et ADR 0010 : décodeur `.imd`, place dans le circuit, contrôle d'un fichier abîmé | ADR accepté |
-| US-2 Décodeur `.imd` en Verilog | contenu identique à celui de `tools/disquette.c` : images de Phosquale, Bagman, TheHead, images au hasard, fichiers coupés ou faux refusés |
-| US-3 La carte lit un `.imd` de la micro-SD et le met dans le lecteur 1 ou 2 | contenu relu identique, en simulation puis en vrai |
-| US-4 Je choisis la disquette dans le menu et la machine démarre dessus | menu sans écart avec le dessin attendu ; Bagman et TheHead démarrés en vrai |
-| US-5 Une disquette sur laquelle le Squale a écrit n'est pas remplacée sans prévenir | essai automatique, puis en vrai |
+| Histoire | Fini quand | État |
+|---|---|---|
+| US-1 Étude et ADR 0010 : décodeur `.imd`, place dans le circuit, contrôle d'un fichier abîmé | ADR accepté | [fait](adr/0010-disquettes-micro-sd.md) |
+| US-2 Décodeur `.imd` en Verilog | contenu identique à celui de `tools/disquette.c` : images de Phosquale, Bagman, TheHead, images au hasard, fichiers coupés ou faux refusés | fait (`rtl/imd.v`), pas encore dans le circuit |
+| US-3 La carte lit un `.imd` de la micro-SD et le met dans le lecteur 1 ou 2 | contenu relu identique, en simulation puis en vrai | à faire |
+| US-4 Je choisis la disquette dans le menu et la machine démarre dessus | menu sans écart avec le dessin attendu ; Bagman et TheHead démarrés en vrai | à faire |
+| US-5 Une disquette sur laquelle le Squale a écrit n'est pas remplacée sans prévenir | essai automatique, puis en vrai | à faire |
+| US-6 Je vois les noms longs des fichiers, jusqu'à 32 caractères, cartouches comprises | listes FAT16 et FAT32 exactes ; nom court si le long manque ou est abîmé ; toujours 46 blocs de mémoire | à faire |
 
 Hors de l'épopée : écrire sur la micro-SD. Ce que le Squale écrit reste dans la carte jusqu'à `squale.py sauver`. Les cassettes sur micro-SD ne sont pas prévues non plus.
 

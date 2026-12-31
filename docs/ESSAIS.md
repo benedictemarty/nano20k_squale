@@ -54,6 +54,7 @@ Pas encore essayés en vrai : haut-parleur, clavier USB, autres écrans, longue 
 | Cassette lue aux deux vitesses, cassette écrite, modem, machine entière | mêmes écrans et mêmes octets que Phosquale |
 | WD1770 contre celui de Phosquale, commandes, retards et formatages au hasard | 1 800 commandes, 333 512 676 cycles, 0 écart |
 | Disquettes, machine entière : Invasion, SQDOS et deux lecteurs, FLEX et Forth-83 | 0 point d'écart, même contenu à la fin |
+| Décodeur `.imd` (`make test-imd`), pas encore dans le circuit, contre Phosquale : 4 vraies images, puis 6 000 fichiers au hasard, sains, coupés ou abîmés | 0 écart ; TheHead décodé en 1,0 s à 27 MHz, un octet reçu tous les 48 cycles, comme de la carte SD |
 | TheHead 0.68.0, disquette à deux faces, 750 images | 0 point d'écart |
 | Bagman 0.11.0, disquette, 640, 700 et 750 images | l'image est celle que Phosquale montre deux images plus tard, 0 point d'écart alors ; à la même image, seul le personnage animé diffère. Cause du décalage non cherchée |
 | Menu à l'écran, tous les états, contre le dessin attendu d'après Phosquale | 0 point d'écart |

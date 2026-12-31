@@ -25,6 +25,7 @@
 | `ef9365.v`, `squale_video.v` | processeur graphique, quatre plans de 256 x 256 |
 | `pia6821.v`, `ay8910.v`, `acia6850.v` | clavier et cartouche ; son et manettes ; cassette et modem |
 | `wd1770.v` | contrôleur de disquettes et deux lecteurs |
+| `imd.v` | décodeur de fichiers `.imd`, pas encore raccordé |
 | `line.v` | bande et ligne du modem, branchées sur l'ACIA |
 | `sdram32.v` | mémoire SDRAM, créneaux fixes |
 | `serial_link.v`, `uplink.v`, `uart_rx.v`, `keymap.v` | échanges avec le PC |

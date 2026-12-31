@@ -35,7 +35,7 @@ DEVICE := GW2AR-LV18QN88C8/I7
 FAMILY := GW2A-18C
 export PATH := $(PATH):$(OSS)/bin
 
-.PHONY: all tests lint test-cpu test-ef test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes demos prog flash clean FORCE
+.PHONY: all tests lint test-cpu test-ef test-ay test-acia test-wd test-imd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes demos prog flash clean FORCE
 all: build/nano20k_squale.fs build/bande build/disquette build/imprimante
 
 build/core/%.o: $(P)/src/%.c $(wildcard $(P)/include/*.h)
@@ -86,6 +86,9 @@ build/acia/tb: tests/tb_acia.cpp rtl/acia6850.v build/core/io/acia6850.o
 build/wd/tb: tests/tb_wd1770.cpp tools/disquette.h rtl/wd1770.v build/core/io/wd1770.o build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
 	@rm -f $@
 	$(VERI) --public-flat-rw --top-module wd1770 --Mdir build/wd -CFLAGS "$(CXXF) -I$(CURDIR)/tools" -o tb rtl/wd1770.v $(CURDIR)/tests/tb_wd1770.cpp $(abspath $(filter %.o,$^))
+build/imd/tb: tests/tb_imd.cpp tools/disquette.h rtl/imd.v build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
+	@rm -f $@
+	$(VERI) --top-module imd --Mdir build/imd -CFLAGS "$(CXXF) -I$(CURDIR)/tools" -o tb rtl/imd.v $(CURDIR)/tests/tb_imd.cpp $(abspath $(filter %.o,$^))
 build/menu/tb: tests/tb_menu.cpp rtl/menu.v $(MENU_HEX)
 	@rm -f $@
 	$(VERI) --top-module menu --Mdir build/menu -CFLAGS "$(CXXF)" -o tb rtl/menu.v $(CURDIR)/tests/tb_menu.cpp
@@ -136,6 +139,10 @@ test-acia: build/acia/tb
 	build/acia/tb
 test-wd: build/wd/tb
 	build/wd/tb
+# quatre parts à la fois ; la première a aussi les vraies images
+IMD := $(wildcard $(addprefix $(P)/,disquettes/invasion.imd build/dos/systeme.imd ../sqbagman/build/sqbagman.imd ../TheHead/build/hivernage-fr-squale.imd))
+test-imd: build/imd/tb
+	@printf '%s\n' '1 $(IMD)' 2 3 4 | xargs -P 4 -L 1 build/imd/tb 1500
 test-menu: build/menu/tb
 	build/menu/tb $(VERSION) '$(call nom,$(MONITOR_ROM))' '$(call nom,$(OTHER_ROM))' build/menu
 	@mkdir -p build/menu/inverse/build
@@ -180,7 +187,7 @@ test-disquettes: build/machine/tb
 	@if [ -f build/essai-invasion.imd ]; then DISQUE=build/essai-invasion.imd build/machine/tb 750 ""; else echo "invasion.imd absente, essai sauté"; fi
 	@if [ -f build/essai-systeme.imd ]; then DISQUE=build/essai-systeme.imd DISQUE2=build/essai-systeme.imd TARD="440:/|560:build 1.essai/|900:abc/|1020:#/" \
 	  build/machine/tb 1350 ""; else echo "SQDOS absent, essai sauté"; fi
-tests: lint test-cpu test-ef test-ay test-acia test-wd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes
+tests: lint test-cpu test-ef test-ay test-acia test-wd test-imd test-menu test-tmds test-hdmi test-sd test-usb test-outil test-machine test-animes test-disquettes
 # programmes animés : l'écart avec Phosquale est affiché, sans verdict
 demos: build/machine/tb
 	@for d in $(DEMOS); do LARGE=1 build/machine/tb $(or $(FRAMES),600) "$(KEYS)" "$$d" build/$$(basename "$$d").ppm || exit 1; done
