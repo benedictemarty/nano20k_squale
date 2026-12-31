@@ -6,7 +6,7 @@
 | E2 | Machine : SDRAM, carte mère, son, cartouche, clavier série | fait en simulation (0.1.0) |
 | E3 | HDMI, I2S, synthèse avec les outils libres | fichier produit, vitesse tenue (0.1.0) |
 | E4 | Vraie carte : image, son, SDRAM, port série | en cours : image, SDRAM, port série, Invasion, son HDMI bons ; reste dans ESSAIS.md |
-| E5 | Carte SD : cartouches, menu | fait en simulation (0.2.0) |
+| E5 | Carte SD : cartouches, menu | fait (0.2.0), essayé sur la vraie carte le 2026-12-31 |
 | E6 | Clavier ou manette USB branchés sur la carte | fait en simulation (0.3.0) |
 | E7 | Cassette, modem et ACIA 6850 | fait, essayé sur la vraie carte (0.5.0) |
 | E8 | Disquettes (WD1770) | fait, essayé sur la vraie carte (0.6.0) |

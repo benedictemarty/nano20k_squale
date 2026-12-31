@@ -13,7 +13,7 @@ La machine est écrite en Verilog et comparée, point par point et cycle par cyc
 Images prises sur la sortie HDMI d'une vraie carte.
 
 **Version 0.10.0.** Essayé **sur une vraie carte** : image et son HDMI, cartouches, cassettes et disquettes envoyées par le PC, menu, boutons ; modem avec un serveur local et MiniPavi.
-Essayé **en simulation seulement** : carte micro-SD, clavier et manette USB, haut-parleur.
+Essayé **en simulation seulement** : clavier et manette USB, haut-parleur.
 
 | Fait | Absent |
 |---|---|
@@ -116,7 +116,7 @@ La machine continue de tourner derrière. Volume et moniteur reviennent à leur 
 Port par défaut `/dev/ttyUSB1`, sinon `--port` avant la commande. Ce qui est envoyé est perdu à l'extinction.
 Un terminal ne signale pas le relâchement des touches : les flèches sont tenues 0,6 s, ce qui est peu commode pour jouer.
 
-**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale` et `../SqPoker` (ou de `--dossier DOSSIER`, à répéter au besoin).
+**F2, dans `clavier`,** donne la liste des cartouches, cassettes et disquettes de `../Phosquale` et `../SqPoker`, et de SQMINITEL, Bagman et TheHead s'ils sont à côté (ou de `--dossier DOSSIER`, à répéter au besoin).
 Taper un numéro ou le chemin d'un fichier, puis Entrée : la carte le reçoit et démarre dessus. Pour une disquette ou une cassette, la cartouche en place est retirée.
 S1 et S2 sauvent la disquette du lecteur 1 ou 2 dans le dossier courant. Si le Squale a écrit sur la disquette à remplacer, l'outil demande d'abord quoi en faire.
 
@@ -172,7 +172,7 @@ Outil fermé, ou pendant F2, un programme qui imprime attend, comme devant une i
 
 ### Cartouches sur micro-SD
 
-Pas encore essayé avec une vraie carte SD. Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16 ;
+Essayé avec une vraie carte de 16 Go en FAT32. Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16 ;
 exFAT, fréquent au-delà de 32 Go, n'est pas lu. Seuls les noms courts (8 + 3 lettres) sont montrés, et 63 fichiers au plus.
 
 ### Clavier ou manette USB

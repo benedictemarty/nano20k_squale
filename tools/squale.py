@@ -7,7 +7,7 @@
   squale.py relance             relance
   squale.py texte "MF100"       tape un texte ; \r pour la touche Ret
   squale.py clavier             clavier et manette 1 (flèches, Tab pour le tir) ; F1 menu, F2 fichiers du PC, F7 rembobine ; Ctrl-] pour quitter
-      --dossier DOSSIER         où F2 cherche les fichiers (par défaut, Phosquale, SqPoker et sqminitel à côté de ce projet) ; peut être répété
+      --dossier DOSSIER         où F2 cherche les fichiers (par défaut, Phosquale, SqPoker, sqminitel, sqbagman et TheHead à côté de ce projet) ; peut être répété
       --modem HOTE:PORT         appelle cette adresse quand un programme du Squale prend la ligne ; rien n'est chiffré. F2 puis M : la choisir ou la changer
       --imprimante FICHIER      ce que le Squale imprime : texte, ajouté au fichier, ou pages d'une Epson si le nom finit par .png
                                 (par défaut, squale-imprimante-DATE.txt, créé au premier caractère)
@@ -42,7 +42,8 @@ DISQUETTE = os.path.join(ICI, "..", "build", "disquette")
 CASE, CASES, PLACE = 6144, 168, 264       # voir rtl/wd1770.v
 IMPRIMANTE = os.path.join(ICI, "..", "build", "imprimante")
 BANDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "bande")
-DOSSIERS = [os.path.join(ICI, "..", "..", d) for d in ("Phosquale", "SqPoker", "sqminitel/build/sqminitel.rom", "sqminitel/build/sqminitel.wav")]
+DOSSIERS = [os.path.join(ICI, "..", "..", d) for d in ("Phosquale", "SqPoker", "sqminitel/build/sqminitel.rom", "sqminitel/build/sqminitel.wav",
+                                                        "sqbagman/build/sqbagman.wav", "sqbagman/build/sqbagman.imd", "TheHead/build/hivernage-fr-squale.imd")]
 SERVEURS = [("MiniPavi", "go.minipavi.fr:516"), ("PAVI 3617", "pavi.3617.fr:3617")]
 GENRES = {".rom": "Cartouches", ".bin": "Cartouches", ".wav": "Cassettes", ".imd": "Disquettes", ".dsk": "Disquettes"}
 FLECHES = {b"A": HAUT, b"B": BAS, b"C": DROITE, b"D": GAUCHE}

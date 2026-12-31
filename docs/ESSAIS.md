@@ -8,6 +8,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 |---|---|
 | Chargement, image HDMI, moniteur d'origine, `MF100` par le port série | bon ; le boîtier accepte les 624 lignes |
 | Menu à l'écran, sans carte SD | s'affiche, « pas de carte SD » |
+| Carte micro-SD de 16 Go en FAT32, version 0.8.0, le 2026-12-31 | sans cartouche : « Aucun fichier .ROM ou .BIN » ; puis huit cartouches listées à côté d'autres fichiers, ignorés ; Invasion (28 Kio) et SqPoker (37 Kio) choisis dans le menu : écrans de titre |
 | Cartouches, version 0.3.0 | terminal.rom (1 Kio) marche, Invasion (28 Kio) se bloque |
 | Contrôle de la SDRAM (`tools/testram.py`), 0.3.0 puis 0.3.1 | bloqué, puis 7 minutes sans erreur affichée |
 | Invasion, version 0.3.1 | titre, partie, manette 1 par le port série |
@@ -34,7 +35,7 @@ Cause de la panne de 0.3.0 : l'horloge de la SDRAM allait à sa broche par des f
 l'avait signalé (« Failed to route net ») et l'avertissement avait été jugé sans gravité, à tort. La broche produit maintenant l'horloge (ODDR), et `make`
 s'arrête si ce message revient. Le retard lui-même n'a pas été mesuré. Le modèle de SDRAM de la simulation ne tient pas compte des retards.
 
-Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, autres écrans, longue durée.
+Pas encore essayés en vrai : haut-parleur, clavier USB, autres écrans, longue durée.
 
 ## En simulation (Verilator)
 
@@ -49,6 +50,8 @@ Pas encore essayés en vrai : haut-parleur, carte SD présente, clavier USB, aut
 | Cassette lue aux deux vitesses, cassette écrite, modem, machine entière | mêmes écrans et mêmes octets que Phosquale |
 | WD1770 contre celui de Phosquale, commandes, retards et formatages au hasard | 1 800 commandes, 333 512 676 cycles, 0 écart |
 | Disquettes, machine entière : Invasion, SQDOS et deux lecteurs, FLEX et Forth-83 | 0 point d'écart, même contenu à la fin |
+| TheHead 0.68.0, disquette à deux faces, 750 images | 0 point d'écart |
+| Bagman 0.11.0, disquette, 640, 700 et 750 images | l'image est celle que Phosquale montre deux images plus tard, 0 point d'écart alors ; à la même image, seul le personnage animé diffère. Cause du décalage non cherchée |
 | Menu à l'écran, tous les états, contre le dessin attendu d'après Phosquale | 0 point d'écart |
 | Codage TMDS | tout octet se décode, équilibre tenu |
 | HDMI relu par un décodeur : annonces, gardes, codes de contrôle, horloge du son | 11 501 échantillons exacts et dans l'ordre |
