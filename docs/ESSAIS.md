@@ -28,6 +28,7 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Bagman 0.11.0 et TheHead 0.68.0 en disquette, version 0.10.0 | écran titre de Bagman ; première page de TheHead, dessin compris |
 | SQMINITEL après une mémoire remplie de FF, version 0.10.0 | 0.13.0 : écran brouillé ; 0.13.1 : menu juste |
 | SQLBasic 0.9.0 en cartouche, version 0.10.0 | accueil, calcul, programme avec `USR` : résultats attendus |
+| Démo SQLBasic, dessin et musique (`ARC`, `FILL`, `PLOT`, `SYMBOL`, `PLAY`), version 0.10.0, par le boîtier de capture | dessin attendu ; huit notes de do à do, 0,87 s ; en simulation, 0 point d'écart avec Phosquale |
 | Écriture en mémoire permanente, version 0.8.0, le 2026-12-30 | relue et vérifiée ; la carte redémarre dessus : moniteur, menu, Invasion en cartouche |
 | Écriture en mémoire permanente, version 0.7.0 | relue et vérifiée ; la carte redémarre dessus, moniteur et menu à l'écran ; Invasion envoyée puis relue identique |
 | Écriture en mémoire permanente, version 0.6.0 | relue et vérifiée ; la carte redémarre dessus, lecteurs vides ; Invasion envoyée puis relue, 800 secteurs identiques ; après débranchement, la carte repart seule sur le moniteur, puis Invasion démarre depuis une disquette |
