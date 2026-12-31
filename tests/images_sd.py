@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: EUPL-1.2
 """Images de cartes SD pour les essais : formatées par mkfs.vfat, remplies ici, contrôlées par fsck.vfat.
-Usage : images_sd.py DOSSIER [CARTOUCHE.rom]"""
+Usage : images_sd.py DOSSIER [CARTOUCHE.rom | IMAGE.imd ...]"""
 import os
 import random
 import struct
@@ -31,6 +31,7 @@ class Fat:
         self.entrees = [self.lire(self.racine * 512 if bits == 16 else self.place(self.dir[0]), 32)]     # nom du volume
         self.libre = 3
         self.liste = []
+        self.disquettes = []
 
     def lire(self, a, n):
         self.f.seek(a)
@@ -58,7 +59,8 @@ class Fat:
             self.lier(a, b)
         return r
 
-    def fichier(self, nom, donnees, attr=0x20, visible=True, trou=False, coupe=False, long_=False):
+    def fichier(self, nom, donnees, attr=0x20, visible=True, trou=False, coupe=False, long_=None, defaut=None, minuscules=0):
+        """long_ : nom long. defaut : ce qui l'abîme, et fait montrer le nom court. minuscules : 8 pour le nom, 16 pour l'extension, comme Windows."""
         n83 = nom.split(".")[0].ljust(8) + (nom.split(".") + [""])[1].ljust(3)
         pas = self.spc * 512
         cl = self.chaine(-(-len(donnees) // pas), trou) if donnees else []
@@ -71,17 +73,25 @@ class Fat:
             somme = 0
             for o in n83.encode():
                 somme = ((somme >> 1) + ((somme & 1) << 7) + o) & 255
-            u = ("Long " + nom.lower()).encode("utf-16le")
-            assert len(u) <= 52
+            u = long_.encode("utf-16le")
             u += b"\0\0" if len(u) % 26 else b""
             u += b"\xff" * (-len(u) % 26)
             m = [u[i:i + 26] for i in range(0, len(u), 26)]
+            if defaut == "somme":
+                somme ^= 1
             for i in range(len(m), 0, -1):
+                if defaut == "trou" and i == 1 or defaut == "debut" and i == len(m):
+                    continue
                 p = m[i - 1]
                 self.entrees.append(bytes([i | (0x40 if i == len(m) else 0)]) + p[:10] + bytes([15, 0, somme]) + p[10:22] + b"\0\0" + p[22:])
-        self.entrees.append(n83.encode() + bytes([attr]) + bytes(8) + struct.pack("<H", premier >> 16) + bytes(4) + struct.pack("<HI", premier & 0xFFFF, len(donnees)))
+        self.entrees.append((b"\xe5" + n83.encode()[1:] if defaut == "efface" else n83.encode()) + bytes([attr, minuscules]) + bytes(7) + struct.pack("<H", premier >> 16) + bytes(4) + struct.pack("<HI", premier & 0xFFFF, len(donnees)))
         if visible:
-            self.liste.append((n83, None if coupe else donnees))
+            if long_ and not defaut:                        # Latin-1 gardé, le reste en « ? », 32 lettres
+                vu = "".join(c if 32 <= ord(c) < 127 or 160 <= ord(c) < 256 else "?" * (len(c.encode("utf-16le")) // 2) for c in long_)[:32]
+            else:
+                a, b = n83[:8].rstrip(), n83[8:].rstrip()
+                vu = (a.lower() if minuscules & 8 else a) + "." + (b.lower() if minuscules & 16 else b)
+            (self.disquettes if n83.endswith("IMD") else self.liste).append((vu, None if coupe else donnees))
 
     def efface(self, nom):
         self.entrees.append(b"\xe5" + nom.split(".")[0][1:].ljust(7).encode() + b"ROM" + b"\x20" + bytes(14) + struct.pack("<HI", 9, 700))
@@ -129,15 +139,30 @@ class Fat:
             os.rename(partition, self.chemin)
         dossier = self.chemin + ".d"
         os.makedirs(dossier, exist_ok=True)
-        with open(self.chemin + ".txt", "w") as t:
-            for i, (nom, donnees) in enumerate(self.liste[:63]):
-                t.write("%s|%s\n" % (nom, "-" if donnees is None else "%s/%d" % (dossier, i)))
-                if donnees is not None:
-                    with open("%s/%d" % (dossier, i), "wb") as f:
-                        f.write(donnees)
+        for liste, fin in (self.liste, ""), (self.disquettes, ".imd"):
+            with open(self.chemin + fin + ".txt", "w", encoding="latin-1") as t:
+                for i, (nom, donnees) in enumerate(liste[:63]):
+                    t.write("%s|%s\n" % (nom, "-" if donnees is None else "%s/%d%s" % (dossier, i, fin)))
+                    if donnees is not None:
+                        with open("%s/%d%s" % (dossier, i, fin), "wb") as f:
+                            f.write(donnees)
 
 
-def remplir(v, jeu):
+NOMS = ["Long nom.rom", "a.rom", "Treize ltr.rom", "Quatorze l.rom", "Un nom de 26 lettres !!.rom", "Vingt-sept lettres, un.rom!", "Trente et une lettres ici !.rom",
+        "Trente-deux lettres, tout ça.rom", "Trente-trois lettres, coupé !.rom", "Un nom vraiment très long, bien plus que ce que la liste en montre.rom",
+        "Été à Noël.rom", "Œuvre 日本 😀.rom", "x" * 255]
+
+
+def imd(pistes, sorte=1):
+    d = b"IMD 1.18: essai\r\n\x1a"
+    for c in range(pistes):
+        d += bytes([5, c, 0, 10, 1]) + bytes(range(1, 11))
+        for _ in range(10):
+            d += bytes([sorte]) + random.randbytes(256 if sorte & 1 else 1)
+    return d
+
+
+def remplir(v, jeu, images=()):
     v.fichier("JEU.ROM", jeu)
     v.fichier("UN.ROM", b"\x5a")
     v.fichier("LISEZMOI.TXT", b"texte", visible=False)
@@ -147,7 +172,19 @@ def remplir(v, jeu):
     v.efface("ANCIEN.ROM")
     v.dossier("SOUS.ROM")
     v.fichier("CACHE.ROM", b"abc", attr=0x22, visible=False)
-    v.fichier("LONG~1.ROM", random.randbytes(1025), long_=True, trou=True)
+    for i, nom in enumerate(NOMS):
+        v.fichier("LONG~%s.ROM" % chr(65 + i), random.randbytes(1025 + i), long_=nom, trou=i % 2 == 0)
+    v.fichier("WINDOWS.ROM", b"w", minuscules=24)
+    v.fichier("MELANGE.BIN", b"m", minuscules=16)
+    v.fichier("PETITE.IMD", imd(3), long_="Petite disquette.imd")
+    v.fichier("DEUX.IMD", imd(80, 2), trou=True)            # secteurs d'un seul octet répété : la carte SD attend
+    v.fichier("FAUSSE.IMD", random.randbytes(3000))
+    v.fichier("COURTE.IMD", imd(4)[:-700], trou=True)
+    v.fichier("SUITE.IMD", imd(2) + random.randbytes(9000)) # refusée bien avant la fin
+    v.fichier("ENORME.IMD", bytes(2 << 20 | 1), visible=False) if v.bits == 32 else None
+    for i, f in enumerate(images):
+        with open(f, "rb") as s:
+            v.fichier("VRAIE%d.IMD" % i, s.read(), trou=True, long_=os.path.basename(f))
     v.fichier("S512.ROM", random.randbytes(512))
     v.fichier("S32K.BIN", random.randbytes(32768), trou=True)
 
@@ -156,7 +193,8 @@ def main():
     d = sys.argv[1]
     os.makedirs(d, exist_ok=True)
     random.seed(1)
-    jeu = open(sys.argv[2], "rb").read() if len(sys.argv) > 2 else random.randbytes(20000)
+    roms, images = [a for a in sys.argv[2:] if a.endswith(".rom")], [a for a in sys.argv[2:] if a.endswith(".imd")]
+    jeu = open(roms[0], "rb").read() if roms else random.randbytes(20000)
     v = Fat(d + "/fat16.img", 16 << 20, 16, 4)
     remplir(v, jeu)
     v.fermer()
@@ -166,11 +204,17 @@ def main():
         v.fichier("N%d.ROM" % i, random.randbytes(1 + 37 * i))
     v.fermer()
     v = Fat(d + "/fat32_8.img", 300 << 20, 32, 8)
-    remplir(v, jeu)
+    remplir(v, jeu, images)
     v.fermer()
     v = Fat(d + "/coupe.img", 16 << 20, 16, 4)
     v.fichier("ABIME.ROM", random.randbytes(30000), coupe=True)
     v.fichier("BON.ROM", random.randbytes(3000))
+    for i, defaut in enumerate(("somme", "trou", "debut")):
+        v.fichier("MAUVAIS%d.ROM" % i, random.randbytes(30), long_="Un nom long en trois morceaux, abîmé.rom", defaut=defaut)
+    v.fichier("EFFACE.ROM", b"abc", long_="Ce fichier est effacé.rom", defaut="efface", visible=False)
+    v.fichier("COURT.ROM", b"abc")                          # n'hérite pas du nom d'avant
+    v.fichier("LONG~1.ROM", b"abcd", long_="Et un bon pour finir.rom")
+    v.fichier("COUPEE.IMD", imd(40), coupe=True)
     v.fermer(sain=False)
     with open(d + "/exfat.img", "wb") as f:                 # en-tête d'une exFAT
         f.write((b"\xeb\x76\x90EXFAT   " + bytes(499)) + b"\x55\xaa" + bytes(1 << 20))

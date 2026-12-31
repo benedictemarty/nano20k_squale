@@ -21,7 +21,7 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
     input  wire        busy,
     input  wire [1:0]  error,
     input  wire [5:0]  count,
-    output wire [9:0]  name_addr,
+    output wire [10:0] name_addr,       // 32 places par fichier ; 0 : fin du nom
     input  wire [7:0]  name_q,
     // balayage de l'écran entier ; deux clk de retard
     input  wire [9:0]  h, v,
@@ -116,11 +116,8 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
     wire [5:0] item = {sel[5:4], line};                          // pages de 16
     wire [5:0] entry = item - 6'd1;
     wire       named = list && item != 6'd0 && item <= count && !busy;
-    // longueur du nom, sans les espaces : lue dans la marge gauche, avant chaque ligne
-    reg  [3:0] len;
     wire [6:0] c = col - 7'd6;                                   // le nom commence en colonne 6
-    wire [6:0] e = c - {3'd0, len};                              // 0 : le point ; 1 à 3 : l'extension
-    assign name_addr = {entry, h < 10'd40 ? {1'b0, h[2:0]} : c < {3'd0, len} ? c[3:0] : {2'b10, e[1:0] - 2'd1}};
+    assign name_addr = {entry, c[4:0]};
     wire       d = row[0];                                       // lignes 12 et 13 : disquettes 1 et 2
 
     // ---- morceaux de texte de 40 colonnes, numérotés comme dans tests/menu_hex.c ; couleur de la valeur ----
@@ -184,20 +181,19 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
     initial $readmemh(FONT, font);
     wire [5:0]  f = half ? fr : fl;
     reg  [7:0]  fixed, dots, put, blank;
-    reg         use_put, use_name, in1, in2, title1, value1, label1, opened1;
+    reg         use_put, use_name, cut, in1, in2, title1, value1, label1, opened1;
     reg         note;                                            // passé la valeur : elle finit à la première case où rien n'est écrit
     reg  [2:0]  x1, x2, y1;
     reg  [3:0]  fg1, bg1, fg2, bg2;
     wire        lettered = fixed != 8'd0;                        // 0 : rien d'écrit ici, le cadre ou un espace
-    wire [7:0]  ch = use_put ? put : use_name ? (name_q[7] ? "?" : name_q) : lettered ? fixed : blank;
+    wire [7:0]  ch = use_put ? put : use_name ? (cut || name_q == 8'd0 ? " " : name_q) : lettered ? fixed : blank;
     wire        first = !browsing && row == 5'd25 && col > 7'd1 && col < 7'd24;
     wire        second = !browsing && row == 5'd25 && col > 7'd59 && col < 7'd78;
     always @(posedge clk) begin
-        if (h == 10'd0) len <= 4'd0;
-        else if (h < 10'd9 && name_q != " ") len <= h[3:0];
+        cut <= use_name && (cut || name_q == 8'd0);              // après la fin du nom, des restes d'un autre
         // premier clk : le caractère et ses couleurs
         fixed <= texts[{f, 5'd0} + {2'd0, f, 3'd0} + {5'd0, hcol}];
-        use_name <= named && (c < {3'd0, len} || c != {3'd0, len} && c < 7'd12 && e - 7'd1 < 7'd3);
+        use_name <= named && c < 7'd32;
         blank <= " ";
         if (row == 5'd2) blank <= 8'h80;
         else if (top_ || bottom) begin
@@ -207,7 +203,6 @@ module menu #(parameter FONT = "build/font.hex", TEXT = "build/menu.hex", LONG =
         use_put <= 1'b1;
         put <= 8'h8A;                                            // triangle
         if (here && col == 7'd4) ;
-        else if (named && c == {3'd0, len}) put <= ".";
         else if (browsing && row == 5'd4 && col == 7'd28) put <= {4'h3, count < 6'd10 ? count[3:0] : {1'b0, tens}};
         else if (browsing && row == 5'd4 && col == 7'd29 && count >= 6'd10) put <= {4'h3, units[3:0]};
         else if (!browsing && (row == 5'd12 || row == 5'd13) && col == 7'd16) put <= d ? "2" : "1";

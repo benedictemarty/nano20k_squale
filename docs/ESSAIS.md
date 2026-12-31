@@ -65,6 +65,8 @@ Pas encore essayés en vrai : haut-parleur, clavier USB, autres écrans, longue 
 | SBASIC 2.37, 600 images, version 0.6.0 | 0 point d'écart |
 | Invasion : titre, puis partie en cours, 400 et 700 images | 0 point d'écart |
 | Carte SD : FAT16 et FAT32, versions 1 et 2, SDHC, fichiers en morceaux, 63 fichiers | liste et contenu exacts |
+| Noms longs : de 5 à 255 lettres, accents, idéogrammes, morceaux manquants, somme fausse, fichier effacé juste avant | nom affiché exact, coupé à 32 lettres ; nom court si le long est abîmé |
+| Disquettes `.imd` lues sur la carte SD simulée : 4 vraies images, secteurs compressés, fichiers faux ou coupés | même contenu et mêmes refus que l'outil du PC |
 | Carte SD absente, exFAT, CRC faux, chaîne coupée | signalés, la machine repart |
 | Invasion choisie dans le menu, par S2, par le port série, puis au clavier USB | 0 point d'écart |
 | Clavier USB simulé au niveau des fils : reconnaissance, 46 touches contre la table de Phosquale, menu, débranchement, manette | conforme |

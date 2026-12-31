@@ -173,7 +173,7 @@ Outil fermé, ou pendant F2, un programme qui imprime attend, comme devant une i
 ### Cartouches sur micro-SD
 
 Essayé avec une vraie carte de 16 Go en FAT32. Copier les fichiers `.ROM` ou `.BIN` (64 Kio au plus) à la racine d'une carte en FAT32 ou FAT16 ;
-exFAT, fréquent au-delà de 32 Go, n'est pas lu. Seuls les noms courts (8 + 3 lettres) sont montrés, et 63 fichiers au plus.
+exFAT, fréquent au-delà de 32 Go, n'est pas lu. Les noms sont montrés jusqu'à 32 lettres (avant la 0.11.0 : seulement les noms courts, 8 + 3 lettres), et 63 fichiers au plus.
 
 ### Clavier ou manette USB
 

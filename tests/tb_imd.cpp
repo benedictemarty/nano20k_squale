@@ -3,9 +3,7 @@
 // Usage : tb CAS GRAINE [IMAGE.imd ...]     images données, puis CAS fichiers au hasard, sains, coupés ou abîmés
 #include "Vimd.h"
 #include "verilated.h"
-extern "C" {
-#include "disquette.h"
-}
+#include "imd_ref.h"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -14,48 +12,11 @@ extern "C" {
 #include <random>
 #include <string>
 #include <vector>
-typedef std::vector<uint8_t> Bytes;
 static std::mt19937 rnd(7);
 static int R(int n) { return (int)(rnd() % (unsigned)n); }
 static VerilatedContext ctx;
 static Vimd top{&ctx};
 static long clocks;
-static std::string name;                                    // fichier de passage
-
-// une piste déborde de sa case ; f est déjà accepté par Phosquale. Décrite deux fois, l'outil du PC ne voit que la seconde ; la carte refuse dès la première
-static bool overflows(const Bytes &f)
-{
-    size_t i = 0;
-    while (f[i++] != 0x1A) { }
-    while (i < f.size()) {
-        int h = f[i + 2], count = f[i + 3], size = f[i + 4], total = PLACE;
-        i += 5;
-        if (!count) continue;
-        i += (size_t)(count * (1 + (h >> 7) + (h >> 6 & 1)));
-        const uint8_t *sizes = &f[0] + i;
-        if (size == 0xFF) i += (size_t)(2 * count);
-        for (int k = 0; k < count; k++) {
-            int len = size == 0xFF ? sizes[2 * k] | sizes[2 * k + 1] << 8 : 128 << size, kind = f[i++];
-            i += (size_t)(!kind ? 0 : kind & 1 ? len : 1);
-            total += len;
-        }
-        if (total > CASE) return true;
-    }
-    return false;
-}
-
-// ce que l'outil du PC en fait ; faux : refusé
-static bool reference(const Bytes &f, Bytes &m)
-{
-    if (f.size() < 5 || memcmp(f.data(), "IMD ", 4)) return false;      // Phosquale y verrait une .dsk
-    std::ofstream(name, std::ios::binary).write((const char *)f.data(), (long)f.size());
-    disk_t *d = disk_open(name.c_str());
-    if (!d) return false;
-    m.assign(CASE * CASES, 0);
-    bool ok = vers_cases(d, m.data());
-    disk_free(d);
-    return ok && !overflows(f);
-}
 
 static bool run(const Bytes &f, Bytes &m, int drive, int gap, int wait, std::string &why)
 {
@@ -135,7 +96,7 @@ int main(int argc, char **argv)
 {
     int bad = 0, good = 0, refused = 0, wrong = 0;
     rnd.seed((unsigned)atoi(argv[2]));
-    name = "build/imd/essai" + std::string(argv[2]) + ".imd";
+    passing = "build/imd/essai" + std::string(argv[2]) + ".imd";
     top.rst = 1; for (int i = 0; i < 4; i++) { top.clk = 0; top.eval(); top.clk = 1; top.eval(); } top.rst = 0;
     auto test = [&](const Bytes &f, const std::string &what, int gap, int wait) {
         Bytes want, got;
@@ -143,17 +104,7 @@ int main(int argc, char **argv)
         int drive = R(2);
         bool w = reference(f, want), g = run(f, got, drive, gap, wait, why);
         if (why.empty() && w != g) why = w ? "refusé à tort" : "accepté à tort";
-        if (why.empty() && w) {                             // seul compte ce que wd1770.v lit
-            disk_t *a = de_cases(want.data()), *b = de_cases(got.data());
-            if (!a || !b || !disk_same(a, b)) why = "contenu différent";
-            for (int i = 0; why.empty() && i < CASES; i++) if ((want[(size_t)(i * CASE + 1)] & 0x80) != (got[(size_t)(i * CASE + 1)] & 0x80)) why = "piste formatée à tort";
-            for (int i = 0; why.empty() && i < CASES; i++) {
-                const uint8_t *p = &want[(size_t)(i * CASE)], *q = &got[(size_t)(i * CASE)];
-                if (p[1] & 0x80) for (int k = 0; k < p[0]; k++) if (memcmp(p + 8 * (k + 1), q + 8 * (k + 1), 6)) why = "description de secteur";
-            }
-            if (a) disk_free(a);
-            if (b) disk_free(b);
-        }
+        if (why.empty() && w) why = differs(want, got);
         (w ? good : refused)++;
         if (!why.empty() && wrong++ < 10) {
             printf("ÉCHEC %s : %s\n", what.c_str(), why.c_str());

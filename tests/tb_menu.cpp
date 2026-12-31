@@ -13,7 +13,7 @@ enum { BLACK, RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN, WHITE, NAVY };
 static const uint8_t pal[9][3] = {{0, 0, 0}, {255, 64, 64}, {0, 255, 0}, {255, 255, 0}, {0, 0, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255}, {0, 0, 96}};
 static VerilatedContext ctx;
 static Vmenu top{&ctx};
-static uint8_t names[1024], seen[576][720];
+static uint8_t names[2048], seen[576][720];
 static std::vector<std::string> shown;                       // noms attendus
 static int bad;
 static bool boxed, unboxed;
@@ -139,9 +139,14 @@ static void files(int n)
     for (int i = 0; i < n; i++) {
         std::string b = std::string("INVASION").substr(0, 1 + i % 8);
         if (i > 9) b[b.size() - 1] = (char)('0' + i % 10);
-        shown.push_back(b + "." + ext[i & 1]);
-        std::string raw = b + std::string(8 - b.size(), ' ') + ext[i & 1];
-        memcpy(names + i * 16, raw.data(), 11);
+        b += std::string(".") + ext[i & 1];
+        if (i % 5 == 1) b = std::string("Un nom long, sur 32 caractères.ROM.xx").substr(0, 15 + (size_t)i * 18 / 61);     // jusqu'à 32 lettres
+        if ((uint8_t)b.back() == 0xC3) b.pop_back();
+        shown.push_back(b);
+        int n8 = 0;
+        for (size_t k = 0; k < b.size(); n8++) { uint8_t c = b[k++]; if (c >= 0xC0) c = (uint8_t)((c & 3) << 6 | (b[k++] & 0x3F)); names[i * 32 + n8] = c; }
+        if (n8 > 32) { bad++; printf("nom d'essai trop long\n"); }
+        if (n8 < 32) names[i * 32 + n8] = 0;                 // la suite garde des restes
     }
     top.count = n;
 }

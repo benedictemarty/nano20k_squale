@@ -6,6 +6,7 @@ module sd_reader #(parameter SECOND = 27_000_000, SLOW = 40, FAST = 3) (   // de
     input  wire        init,            // un clk : (re)mise en route
     input  wire        read,            // un clk, quand ready et !busy
     input  wire [31:0] sector,
+    input  wire        hold,            // levé : l'octet suivant attend, l'horloge de la carte aussi
     output reg         ready, busy,
     output reg         fail,            // pas de carte, délai dépassé ou CRC faux ; il faut un nouvel init
     output reg  [7:0]  data,
@@ -109,7 +110,7 @@ module sd_reader #(parameter SECOND = 27_000_000, SLOW = 40, FAST = 3) (   // de
             TOKEN: if (rx == 8'hFE) begin n <= 10'd0; crc <= 16'd0; byte_(8'hFF, BODY); end
                    else if (late || rx != 8'hFF) st <= BAD;
                    else byte_(8'hFF, TOKEN);
-            BODY: begin
+            BODY: if (!hold) begin
                 data <= rx; valid <= 1'b1; crc <= cn;
                 n <= n + 10'd1;
                 byte_(8'hFF, n == 10'd511 ? CRC : BODY);

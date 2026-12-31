@@ -88,7 +88,7 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire        menu_open, menu_toggle, menu_ok, menu_esc, eject, scan, load, sd_busy, sd_loaded, sd_ok, sd_we;
     wire [1:0]  sd_error;
     wire [5:0]  sd_index, sd_count;
-    wire [9:0]  name_addr;
+    wire [10:0] name_addr;
     wire [7:0]  name_q, sd_wdata, px, py;
     wire [15:0] sd_last, sd_waddr;
     wire        box;
@@ -99,7 +99,9 @@ module squale_core #(parameter CHARSET = "build/charset.hex", ROM = "build/monit
     wire [7:0]  joyp = joy1 & ~joyd;                             // manette 1, fronts
     sd_cart #(.SECOND(SECOND)) card (.clk(clk), .rst(por), .scan(scan), .load(load), .index(sd_index), .busy(sd_busy), .error(sd_error), .count(sd_count),
         .name_addr(name_addr), .name_q(name_q), .halt(sd_halt), .loaded(sd_loaded), .loaded_ok(sd_ok), .last(sd_last),
-        .we(sd_we), .waddr(sd_waddr), .wdata(sd_wdata), .cs_n(card_cs_n), .sck(card_sck), .mosi(card_mosi), .miso(card_miso));
+        .we(sd_we), .waddr(sd_waddr), .wdata(sd_wdata), .disks(1'b0), .drive(1'b0), .mack(1'b0),      // disquettes : raccordées avec leur choix dans le menu (E14, US-4)
+        /* verilator lint_off PINCONNECTEMPTY */ .disk_start(), .disk_done(), .mreq(), .maddr(), .mdin(), /* verilator lint_on PINCONNECTEMPTY */
+        .cs_n(card_cs_n), .sck(card_sck), .mosi(card_mosi), .miso(card_miso));
     wire [63:0] u_keys;
     wire [2:0]  u_mods;
     wire [7:0]  u_joy;

@@ -14,7 +14,7 @@ CHARSET_ROM ?= $(P)/roms/charset_ef9365.rom
 USB      := third_party/usb_hid_host/usb_hid_host.v
 VLT      := third_party/usb_hid_host/verilator.vlt
 CORE_RTL := $(addprefix rtl/,ef9365.v squale_video.v pia6821.v ay8910.v squale_board.v cpu6809.v sdram32.v keymap.v uart_rx.v serial_link.v \
-            video_out.v i2s_out.v sd_reader.v sd_cart.v menu.v acia6850.v wd1770.v line.v uplink.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
+            video_out.v i2s_out.v sd_reader.v imd.v sd_cart.v menu.v acia6850.v wd1770.v line.v uplink.v usb_input.v usb_hid_host_rom.v squale_core.v) $(USB)
 TOP_RTL  := $(CORE_RTL) rtl/tmds_encoder.v rtl/hdmi_tx.v rtl/top_nano20k.v
 PSRC  := machine.c bootrom.c cpu/m6809.c video/ef9365.c audio/ay8910.c io/pia6821.c io/keyboard.c io/acia6850.c io/wd1770.c \
          io/modem.c io/printer.c io/png.c storage/tape.c storage/disk.c
@@ -86,7 +86,7 @@ build/acia/tb: tests/tb_acia.cpp rtl/acia6850.v build/core/io/acia6850.o
 build/wd/tb: tests/tb_wd1770.cpp tools/disquette.h rtl/wd1770.v build/core/io/wd1770.o build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
 	@rm -f $@
 	$(VERI) --public-flat-rw --top-module wd1770 --Mdir build/wd -CFLAGS "$(CXXF) -I$(CURDIR)/tools" -o tb rtl/wd1770.v $(CURDIR)/tests/tb_wd1770.cpp $(abspath $(filter %.o,$^))
-build/imd/tb: tests/tb_imd.cpp tools/disquette.h rtl/imd.v build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
+build/imd/tb: tests/tb_imd.cpp tests/imd_ref.h tools/disquette.h rtl/imd.v build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
 	@rm -f $@
 	$(VERI) --top-module imd --Mdir build/imd -CFLAGS "$(CXXF) -I$(CURDIR)/tools" -o tb rtl/imd.v $(CURDIR)/tests/tb_imd.cpp $(abspath $(filter %.o,$^))
 build/menu/tb: tests/tb_menu.cpp rtl/menu.v $(MENU_HEX)
@@ -98,13 +98,14 @@ build/tmds/tb: tests/tb_tmds.cpp rtl/tmds_encoder.v
 build/hdmi/tb: tests/tb_hdmi.cpp rtl/hdmi_tx.v rtl/tmds_encoder.v
 	@rm -f $@
 	$(VERI) --public-flat-rw --top-module hdmi_tx --Mdir build/hdmi -CFLAGS "$(CXXF)" -o tb rtl/hdmi_tx.v rtl/tmds_encoder.v $(CURDIR)/tests/tb_hdmi.cpp
+IMD := $(wildcard $(addprefix $(P)/,disquettes/invasion.imd build/dos/systeme.imd ../sqbagman/build/sqbagman.imd ../TheHead/build/hivernage-fr-squale.imd))
 build/sd/fait: tests/images_sd.py $(wildcard $(P)/cartouches/invasion.rom)
 	@rm -rf build/sd && mkdir -p build/sd
-	python3 tests/images_sd.py build/sd $(wildcard $(P)/cartouches/invasion.rom)
+	python3 tests/images_sd.py build/sd $(wildcard $(P)/cartouches/invasion.rom) $(IMD)
 	@touch $@
-build/tsd/tb: tests/tb_sd.cpp tests/sdmodel.h rtl/sd_reader.v rtl/sd_cart.v
+build/tsd/tb: tests/tb_sd.cpp tests/sdmodel.h tests/imd_ref.h tools/disquette.h rtl/sd_reader.v rtl/imd.v rtl/sd_cart.v build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
 	@rm -f $@
-	$(VERI) --top-module sd_cart -GSECOND=2700000 --Mdir build/tsd -CFLAGS "$(CXXF) -I$(CURDIR)/tests" -o tb rtl/sd_reader.v rtl/sd_cart.v $(CURDIR)/tests/tb_sd.cpp
+	$(VERI) --top-module sd_cart -GSECOND=2700000 --Mdir build/tsd -CFLAGS "$(CXXF) -I$(CURDIR)/tests -I$(CURDIR)/tools" -o tb rtl/sd_reader.v rtl/imd.v rtl/sd_cart.v $(CURDIR)/tests/tb_sd.cpp $(abspath $(filter %.o,$^))
 build/bande: tools/bande.c tools/bande.h build/core/storage/tape.o
 	$(CC) $(CFLAGS) -Itools -o $@ tools/bande.c build/core/storage/tape.o -lm
 build/disquette: tools/disquette.c tools/disquette.h build/core/storage/disk.o $(filter %/systeme.o,$(PCORE))
@@ -140,7 +141,6 @@ test-acia: build/acia/tb
 test-wd: build/wd/tb
 	build/wd/tb
 # quatre parts à la fois ; la première a aussi les vraies images
-IMD := $(wildcard $(addprefix $(P)/,disquettes/invasion.imd build/dos/systeme.imd ../sqbagman/build/sqbagman.imd ../TheHead/build/hivernage-fr-squale.imd))
 test-imd: build/imd/tb
 	@printf '%s\n' '1 $(IMD)' 2 3 4 | xargs -P 4 -L 1 build/imd/tb 1500
 test-menu: build/menu/tb
@@ -153,7 +153,7 @@ test-tmds: build/tmds/tb
 test-hdmi: build/hdmi/tb
 	build/hdmi/tb
 test-sd: build/tsd/tb build/sd/fait
-	build/tsd/tb build/sd
+	@seq 12 | xargs -P 5 -I{} build/tsd/tb build/sd {}
 test-usb: build/usb/tb
 	build/usb/tb
 test-outil: build/bande build/disquette build/imprimante
