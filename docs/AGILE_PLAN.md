@@ -21,15 +21,17 @@
 
 But : lancer Bagman, TheHead, SQDOS ou FLEX depuis le menu, sans PC.
 
-Piste retenue pour l'étude : le PC prépare une fois le fichier avec `tools/disquette.c`, au format que la carte garde déjà en SDRAM (1 032 192 octets par disquette, voir `rtl/wd1770.v`). La carte n'a plus qu'à le recopier : aucun décodage d'`.imd` en Verilog.
+La carte lit directement les fichiers `.imd`, sans conversion par le PC. Le format se lit d'un bout à l'autre sans retour en arrière : la carte range chaque secteur à mesure dans le format qu'elle garde déjà en SDRAM (voir `rtl/wd1770.v`).
+Deux points à traiter : un secteur noté « même octet partout » en donne 128 à 1 024 à écrire pour un seul lu, donc la lecture de la carte SD doit pouvoir attendre (775 des 2 548 secteurs de TheHead) ; les pistes absentes du fichier doivent être vidées.
+Les `.dsk` (FLEX, sans description des pistes) ne sont pas lus : le PC sait les changer en `.imd`.
 
 Contrainte : les 46 blocs de mémoire interne (BSRAM) sont tous pris en 0.10.0. Les nouveaux noms et textes du menu devront tenir dans les blocs existants ou dans la logique, où il reste de la place (bascules occupées à 31 %).
 
 | Histoire | Fini quand |
 |---|---|
-| US-1 Étude et ADR 0010 : format, extension, place dans le circuit, contrôle d'un fichier abîmé | ADR accepté |
-| US-2 Je prépare une disquette pour la micro-SD : `squale.py convertir IMAGE` | aller-retour identique avec les images de Phosquale, Bagman et TheHead |
-| US-3 La carte lit ce fichier et le met dans le lecteur 1 ou 2 | contenu relu identique, en simulation puis en vrai ; fichier coupé ou faux refusé |
+| US-1 Étude et ADR 0010 : décodeur `.imd`, place dans le circuit, contrôle d'un fichier abîmé | ADR accepté |
+| US-2 Décodeur `.imd` en Verilog | contenu identique à celui de `tools/disquette.c` : images de Phosquale, Bagman, TheHead, images au hasard, fichiers coupés ou faux refusés |
+| US-3 La carte lit un `.imd` de la micro-SD et le met dans le lecteur 1 ou 2 | contenu relu identique, en simulation puis en vrai |
 | US-4 Je choisis la disquette dans le menu et la machine démarre dessus | menu sans écart avec le dessin attendu ; Bagman et TheHead démarrés en vrai |
 | US-5 Une disquette sur laquelle le Squale a écrit n'est pas remplacée sans prévenir | essai automatique, puis en vrai |
 
