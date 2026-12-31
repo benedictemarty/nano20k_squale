@@ -24,6 +24,10 @@ Image prise par un boîtier de capture HDMI (MS2109).
 | Cassette, version 0.5.0 | bande de 256 octets aux deux vitesses ; Invasion chargée et lancée par `E` en rapide |
 | Enregistrement (commande `S`), 0.5.0 | 256 octets du moniteur relus identiques dans le WAV |
 | Modem, 0.5.0 | terminal.rom et un serveur sur le PC : 342 caractères reçus sans faute, `salut` émis |
+| Écriture en mémoire permanente, version 0.10.0, le 2026-12-31 | relue et vérifiée ; la carte redémarre dessus : moniteur, menu |
+| Bagman 0.11.0 et TheHead 0.68.0 en disquette, version 0.10.0 | écran titre de Bagman ; première page de TheHead, dessin compris |
+| SQMINITEL après une mémoire remplie de FF, version 0.10.0 | 0.13.0 : écran brouillé ; 0.13.1 : menu juste |
+| SQLBasic 0.9.0 en cartouche, version 0.10.0 | accueil, calcul, programme avec `USR` : résultats attendus |
 | Écriture en mémoire permanente, version 0.8.0, le 2026-12-30 | relue et vérifiée ; la carte redémarre dessus : moniteur, menu, Invasion en cartouche |
 | Écriture en mémoire permanente, version 0.7.0 | relue et vérifiée ; la carte redémarre dessus, moniteur et menu à l'écran ; Invasion envoyée puis relue identique |
 | Écriture en mémoire permanente, version 0.6.0 | relue et vérifiée ; la carte redémarre dessus, lecteurs vides ; Invasion envoyée puis relue, 800 secteurs identiques ; après débranchement, la carte repart seule sur le moniteur, puis Invasion démarre depuis une disquette |
